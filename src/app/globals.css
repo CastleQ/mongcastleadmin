@@ -29,13 +29,18 @@ body {
 .md th, .md td { border: 1px solid #e4e4e7; padding: 0.4em 0.7em; text-align: left; white-space: nowrap; }
 .md th { background: #fafafa; font-weight: 600; }
 
-/* 손님용 이용 가이드: 같은 마크다운을 카드 모양으로 (- 목록 = 카드, 1. 목록 = 번호 단계, ## = 묶음 제목) */
+/* 손님용 이용 가이드. 목록(-, 1.)은 보통 마크다운 그대로, `>` 인용은 상자,
+   <details><summary>제목</summary> … </details> 는 펼치기 메뉴 (그 안의 1. 목록은 번호 동그라미, class="green" 이면 초록) */
 .md.guide { font-size: 1rem; }
 .md.guide h2 { font-size: 1.2rem; color: #8b5232; border-bottom: 2px solid #fde68a; padding-bottom: 0.3em; margin-top: 1.75em; }
-.md.guide ul { list-style: none; padding: 0; display: grid; gap: 0.5rem; }
-@media (min-width: 640px) { .md.guide ul { grid-template-columns: 1fr 1fr; } }
-.md.guide ul > li { margin: 0; background: #fff7ed; border: 1px solid #fed7aa; border-radius: 0.75rem; padding: 0.75rem 1rem; }
-.md.guide ol { list-style: none; padding: 0; counter-reset: step; display: grid; gap: 0.75rem; }
-.md.guide ol > li { counter-increment: step; position: relative; margin: 0; padding: 0.75rem 1rem 0.75rem 3.25rem; border: 1px solid #e4e4e7; border-radius: 0.75rem; }
-.md.guide ol > li::before { content: counter(step); position: absolute; left: 0.9rem; top: 0.8rem; width: 1.6rem; height: 1.6rem; border-radius: 9999px; background: #f87171; color: #fff; font-weight: 700; font-size: 0.85rem; display: flex; align-items: center; justify-content: center; }
+.md.guide blockquote { color: inherit; background: #fff7ed; border: 1px solid #fed7aa; border-radius: 0.75rem; padding: 0.75rem 1rem; margin: 0.5rem 0; }
+.md.guide details { border: 1px solid #e4e4e7; border-radius: 0.75rem; margin: 0.75rem 0; background: #fff; }
+.md.guide summary { cursor: pointer; padding: 0.75rem 1rem; font-weight: 700; color: #8b5232; }
+.md.guide details[open] > summary { border-bottom: 1px solid #f4f4f5; }
+.md.guide details > :not(summary) { margin-left: 1rem; margin-right: 1rem; }
+.md.guide details ol { list-style: none; padding: 0; counter-reset: step; display: grid; gap: 0.75rem; }
+.md.guide details ol > li { counter-increment: step; position: relative; margin: 0; padding-left: 2.25rem; }
+.md.guide details ol > li::before { content: counter(step); position: absolute; left: 0; top: 0.1rem; width: 1.6rem; height: 1.6rem; border-radius: 9999px; background: #f87171; color: #fff; font-weight: 700; font-size: 0.85rem; display: flex; align-items: center; justify-content: center; }
+.md.guide details.green ol > li::before { background: #1db86d; }
 .md.guide img { display: block; max-width: 100%; max-height: 28rem; border-radius: 0.75rem; border: 1px solid #e4e4e7; margin: 0.5rem 0; }
+.md.guide button[data-copy] { border: 1px solid #d4d4d8; border-radius: 0.25rem; padding: 0.1rem 0.5rem; font-size: 0.8rem; background: #fff; }

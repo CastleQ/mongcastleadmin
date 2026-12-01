@@ -1,3 +1,4 @@
+import { packageTime, timeRange } from "@/lib/hours";
 import { DAYS, PKGS, type Prices } from "@/lib/prices";
 
 const won = (n: number) => n.toLocaleString("ko-KR");
@@ -19,7 +20,7 @@ export function GuidePrices({ prices }: { prices: Prices }) {
           <tbody className="divide-y divide-zinc-100">
             {PKGS.map((pkg) => (
               <tr key={pkg}>
-                <td className="py-2 pr-2 font-semibold whitespace-nowrap">{pkg}</td>
+                <td className="py-2 pr-2 font-semibold whitespace-nowrap">{pkg}<span className="block text-xs font-normal text-zinc-500">{timeRange(packageTime(pkg)?.start, packageTime(pkg)?.end)}</span></td>
                 {prices[pkg].map((v, i) => <td key={i} className="py-2 text-right tabular-nums">{won(v)}원</td>)}
               </tr>
             ))}
@@ -27,7 +28,7 @@ export function GuidePrices({ prices }: { prices: Prices }) {
         </table>
         <ul className="mt-3 space-y-1 text-sm text-zinc-600">
           <li>· 밤샘 옵션: 밤 패키지에 +{won(prices.밤샘)}원</li>
-          <li>· 청소보증금 +{won(prices.보증금)}원 — 입금액에 포함되고, 퇴실 확인 후 환급해드려요.</li>
+          <li>· 청소보증금 +{won(prices.보증금)}원 — 보증금 입금이 완료되어야 예약이 확정됩니다. 정상이용 확인 후 환급해드려요.</li>
           <li>· 기준 {prices.기준인원}인, 초과 1인당 +{won(prices.인원추가)}원 (전일 패키지는 인원 추가 무료)</li>
         </ul>
       </div>
