@@ -1,6 +1,9 @@
 import { createClient } from "./supabase/server";
 
-/** 손님용 이용 가이드 섹션 (guide_sections 표). 내부용 info_sections와는 별개 */
+/** 이용 가이드 맨 앞 탭. 요금표가 자동으로 들어가고, 제목이 이것인 섹션은 요금표 아래에 붙는다 */
+export const PRICE_TAB = "가격";
+
+/** 손님용 이용 가이드 섹션 (guide_sections 표). 내부용 info_sections와는 별개. 섹션 하나 = 손님 화면의 탭 하나 */
 export type GuideSection = {
   id: number;
   title: string;

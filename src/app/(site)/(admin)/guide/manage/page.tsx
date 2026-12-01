@@ -21,9 +21,10 @@ export default async function GuideManagePage() {
       </div>
 
       <p className="mb-4 text-sm text-zinc-500">
-        여기 쓴 글이 <Link href="/guide" className="underline hover:text-zinc-900">이용 가이드</Link> 페이지에 그대로 올라가요.
-        새 섹션은 <b>비공개</b>로 시작하니, 다 쓴 뒤 <b>○ 비공개</b> 단추를 눌러 공개로 바꿔주세요.
-        요금표와 예약 문의처는 가이드 페이지에 자동으로 붙으니 따로 쓰지 않아도 돼요.
+        섹션 하나가 <Link href="/guide" className="underline hover:text-zinc-900">이용 가이드</Link>의 <b>탭 하나</b>예요. 제목이 탭 이름, ▲▼ 순서가 탭 순서.
+        맨 앞 <b>가격</b> 탭은 요금표가 자동으로 들어가요(제목을 &lsquo;가격&rsquo;으로 쓴 섹션은 요금표 아래에 붙어요).
+        새 섹션은 <b>비공개</b>로 시작하니 다 쓴 뒤 공개로 바꿔주세요.
+        <code>- 항목</code>은 카드, <code>1. 항목</code>은 번호 단계, <code>![설명](사진 주소)</code>는 사진이 돼요.
       </p>
 
       {sections.length === 0 ? (

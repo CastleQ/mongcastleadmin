@@ -1,0 +1,32 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+
+/**
+ * 이용 가이드 탭. 내용(panels)은 서버가 다 그려서 넘기고, 여기선 보이기만 바꾼다(탭 전환에 서버 왕복 없음).
+ * 고른 탭은 주소(?tab=)에 남긴다 — 안내 문자에 `/guide?tab=오시는 길` 처럼 탭을 바로 여는 링크를 넣을 수 있게.
+ */
+export function GuideTabs({ tabs, initial, panels }: { tabs: string[]; initial: string; panels: ReactNode[] }) {
+  const [tab, setTab] = useState(tabs.includes(initial) ? initial : tabs[0]);
+  const pick = (t: string) => {
+    setTab(t);
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", t);
+    window.history.replaceState(null, "", url);
+  };
+
+  return (
+    <>
+      {/* 폰에서 넘치면 탭 줄만 가로로 밀린다 (페이지 폭은 그대로) */}
+      <div className="mb-4 flex overflow-x-auto border-b-2 border-zinc-900" role="tablist" aria-label="이용 가이드">
+        {tabs.map((t) => (
+          <button key={t} type="button" role="tab" aria-selected={t === tab} onClick={() => pick(t)}
+            className={`shrink-0 whitespace-nowrap rounded-t px-3 py-2 text-sm font-semibold ${t === tab ? "bg-zinc-900 text-white" : "text-zinc-600 hover:bg-zinc-100"}`}>
+            {t}
+          </button>
+        ))}
+      </div>
+      {tabs.map((t, i) => <div key={t} role="tabpanel" hidden={t !== tab}>{panels[i]}</div>)}
+    </>
+  );
+}

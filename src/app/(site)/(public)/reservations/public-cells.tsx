@@ -19,14 +19,6 @@ const won = (n: number) => n.toLocaleString("ko-KR");
 /** 손님용 달력 칸: 낮·밤·전일 슬롯 (폰=세로 3열, PC=가로 3행). 빈 슬롯을 누르면 가격·문의 연락처 창 */
 export function PublicCells({ cells, byDate, today, prices, contact }: Props) {
   const [sel, setSel] = useState<{ date: string; slot: Slot } | null>(null);
-  const [copied, setCopied] = useState<string | null>(null);
-
-  const copy = async (text: string) => {
-    await navigator.clipboard.writeText(text);
-    setCopied(text);
-    setTimeout(() => setCopied(null), 1500);
-  };
-
   const sg = sel ? suggestAmount(sel.date, sel.slot, null, prices) : null;
   const time = sel ? packageTime(sel.slot) : null;
   const selLabel = (() => {
@@ -76,21 +68,50 @@ export function PublicCells({ cells, byDate, today, prices, contact }: Props) {
             {sg && <p className="mt-1 text-2xl font-bold tabular-nums">{won(sg.base)}<span className="text-sm font-normal text-zinc-500">원 · {sg.label.replace(/\s[\d,]+$/, "")} 요금</span></p>}
             {time && <p className="mt-1 text-zinc-700">이용 시간 <span className="font-semibold tabular-nums">{timeRange(time.start, time.end)}</span></p>}
             <p className="mt-4 font-semibold">예약 문의하기</p>
-            {contact ? (
-              <ul className="mt-2 space-y-2">
-                <li className="flex items-center gap-2">
-                  <a href={`tel:${contact.phone}`} className="flex-1 truncate underline">{contact.phone}</a>
-                  <button type="button" onClick={() => copy(contact.phone)} className="rounded border border-zinc-300 px-2 py-1 text-xs hover:bg-zinc-50">{copied === contact.phone ? "복사됨" : "복사"}</button>
-                </li>
-                <li className="flex items-center gap-2">
-                  <a href={contact.kakao} target="_blank" rel="noopener noreferrer" className="flex-1 truncate underline">{contact.kakao}</a>
-                  <button type="button" onClick={() => copy(contact.kakao)} className="rounded border border-zinc-300 px-2 py-1 text-xs hover:bg-zinc-50">{copied === contact.kakao ? "복사됨" : "복사"}</button>
-                </li>
-              </ul>
-            ) : <p className="mt-2 text-zinc-500">연락처 준비 중</p>}
+            <ContactList contact={contact} />
             <button type="button" onClick={() => setSel(null)} className="mt-4 w-full rounded border border-zinc-300 py-2 hover:bg-zinc-50">닫기</button>
           </div>
         )}
+      </Modal>
+    </>
+  );
+}
+
+/** 전화·카톡 오픈채팅 링크 + 복사 버튼. 가격 창과 '파티룸에 연락하기' 창이 함께 쓴다 */
+function ContactList({ contact }: { contact: Contact | null }) {
+  const [copied, setCopied] = useState<string | null>(null);
+  const copy = async (text: string) => {
+    await navigator.clipboard.writeText(text);
+    setCopied(text);
+    setTimeout(() => setCopied(null), 1500);
+  };
+  if (!contact) return <p className="mt-2 text-zinc-500">연락처 준비 중</p>;
+  return (
+    <ul className="mt-2 space-y-2">
+      <li className="flex items-center gap-2">
+        <a href={`tel:${contact.phone}`} className="flex-1 truncate underline">{contact.phone}</a>
+        <button type="button" onClick={() => copy(contact.phone)} className="rounded border border-zinc-300 px-2 py-1 text-xs hover:bg-zinc-50">{copied === contact.phone ? "복사됨" : "복사"}</button>
+      </li>
+      <li className="flex items-center gap-2">
+        <a href={contact.kakao} target="_blank" rel="noopener noreferrer" className="flex-1 truncate underline">{contact.kakao}</a>
+        <button type="button" onClick={() => copy(contact.kakao)} className="rounded border border-zinc-300 px-2 py-1 text-xs hover:bg-zinc-50">{copied === contact.kakao ? "복사됨" : "복사"}</button>
+      </li>
+    </ul>
+  );
+}
+
+/** 손님 달력 위 '파티룸에 연락하기' — 날짜를 안 골라도 바로 문의 연락처 창 */
+export function ContactButton({ contact }: { contact: Contact | null }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="rounded bg-rose-500 px-3 py-1 text-sm font-semibold whitespace-nowrap text-white shadow-sm hover:bg-rose-600">파티룸에 연락하기</button>
+      <Modal open={open} onClose={() => setOpen(false)} className="max-w-sm">
+        <div className="p-5 text-sm">
+          <p className="text-base font-bold">예약 문의하기</p>
+          <ContactList contact={contact} />
+          <button type="button" onClick={() => setOpen(false)} className="mt-4 w-full rounded border border-zinc-300 py-2 hover:bg-zinc-50">닫기</button>
+        </div>
       </Modal>
     </>
   );
