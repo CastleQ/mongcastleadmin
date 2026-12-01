@@ -1,20 +1,52 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { loadPublishedGuide, PRICE_TAB } from "@/lib/guide";
+import { loadPublicSettings } from "@/lib/settings";
+import { renderMd } from "@/lib/markdown";
+import { fillPrices } from "@/lib/prices";
+import { ContactButton } from "../reservations/public-cells";
+import { GuidePrices } from "./prices-table";
+import { GuideTabs } from "./guide-tabs";
 
 export const metadata: Metadata = {
   title: "몽캐슬 파티룸 - 이용 가이드",
-  description: "공간 이용 방법, 오시는 길, 주차, 유의사항을 안내해 드려요.",
+  description: "가격, 오시는 길, 주차, 이용 방법, 시설 사용법을 안내해 드려요.",
 };
 
-/** 공개 첫 화면: 이용 가이드 (내용은 차차 채움) */
-export default function GuidePage() {
+/**
+ * 공개 이용 가이드. 탭 하나 = guide_sections 섹션 하나(제목이 탭 이름, 순서대로).
+ * 맨 앞 '가격' 탭은 요금표가 자동으로 들어가고, 제목이 '가격'인 섹션이 있으면 그 아래에 붙는다.
+ * 본문의 {{평일 낮}} 같은 자리표는 현재 요금으로 채워진다.
+ */
+export default async function GuidePage({ searchParams }: PageProps<"/guide">) {
+  const { tab } = await searchParams;
+  const [sections, { prices, contact }] = await Promise.all([loadPublishedGuide(), loadPublicSettings()]);
+  const md = (body: string) => <div className="md guide" dangerouslySetInnerHTML={{ __html: renderMd(fillPrices(body, prices)) }} />;
+  const priceNote = sections.find((s) => s.title === PRICE_TAB);
+  const others = sections.filter((s) => s.title !== PRICE_TAB);
+
+  const pricePanel = (
+    <div className="space-y-4">
+      <GuidePrices prices={prices} />
+      {priceNote && md(priceNote.body)}
+      <div className="flex flex-wrap gap-2">
+        <Link href="/reservations" className="rounded border border-zinc-900 px-3 py-1 text-sm font-semibold hover:bg-zinc-50">빈 날짜 보기 (예약현황)</Link>
+        <ContactButton contact={contact} />
+      </div>
+    </div>
+  );
+
   return (
     <>
-      <h2 className="mb-2 text-xl font-bold">몽캐슬 파티룸 이용 가이드</h2>
-      <p className="text-zinc-500">준비 중이에요. 곧 공간 이용 안내, 오시는 길, 주차, 유의사항을 여기에 정리할게요.</p>
-      <p className="mt-6 text-sm text-zinc-500">
-        그동안은 <Link href="/games" className="underline hover:text-zinc-900">보유 게임 목록</Link>을 둘러보세요.
-      </p>
+      <div className="mb-4 flex items-start justify-between gap-2">
+        <h2 className="text-[22px] font-bold sm:text-3xl">이용 가이드</h2>
+        <ContactButton contact={contact} />
+      </div>
+      <GuideTabs
+        tabs={[PRICE_TAB, ...others.map((s) => s.title)]}
+        initial={typeof tab === "string" ? tab : PRICE_TAB}
+        panels={[pricePanel, ...others.map((s) => md(s.body))]}
+      />
     </>
   );
 }
