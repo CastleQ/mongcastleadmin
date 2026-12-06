@@ -26,6 +26,17 @@ const CHANNEL_PLATFORM: Record<string, Platform> = { 네이버플레이스: "네
  *  밤+밤샘은 밤타임으로 팔린다 — 2026-12-12 네이버 밤+밤샘 예약이 네이버 밤타임 '확정'으로 보였다 */
 const PACKAGE_PRODUCT: Record<string, Product> = { 낮: "낮타임", 밤: "밤타임", 전일: "하루종일", 기타: "시간당" };
 
+/** platform_blocks.blocked_by — 누가 막았나 (supabase/platform-blocks.sql) */
+export const BLOCKERS = ["AI", "사장님"];
+
+/** platform_blocks 한 줄 */
+export type BlockRecord = { id: number; date: string; platform: Platform; product: Product; hours: string; blocked_by: string };
+
+/** 막을 칸 ↔ 기록을 맞대는 열쇠. 시간당은 시간 글자까지 같아야 같은 칸 (시간이 바뀌면 다시 막아야 함) */
+export const blockKey = (b: { date: string; platform: string; product: string; hours: string }) =>
+  `${b.date}|${b.platform}|${b.product}|${b.hours}`;
+export const blockHours = (b: Block) => (b.hours ? hoursLabel(b.hours) : "");
+
 export type BookingRow = {
   id: number;
   date: string;

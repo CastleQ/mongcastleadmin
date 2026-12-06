@@ -15,6 +15,10 @@ export const UNDEFINED_COLUMN = "42703";
 export const isMissingColumn = (error: { code?: string | null } | null | undefined): boolean =>
   error?.code === UNDEFINED_COLUMN;
 
+/** 아직 SQL 로 만들지 않은 표를 물어봤을 때 (Postgres 42P01, PostgREST 스키마 캐시 PGRST205) */
+export const isMissingTable = (error: { code?: string | null } | null | undefined): boolean =>
+  error?.code === "42P01" || error?.code === "PGRST205";
+
 /** 저장할 값에서 칸 몇 개를 빼기 (아직 DB 에 없는 칸을 넣으면 저장 자체가 실패한다) */
 export function withoutKeys<T extends object>(row: T, keys: readonly string[]): T {
   return Object.fromEntries(Object.entries(row).filter(([k]) => !keys.includes(k))) as T;
