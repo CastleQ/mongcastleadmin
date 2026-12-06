@@ -16,6 +16,7 @@ export const ADMIN_NAV: NavItem[] = [
   { href: "/games/manage", label: "게임 관리" },
   { href: "/guide/manage", label: "이용 가이드 편집" },
   { href: "/calendar-sync", label: "구글캘린더 연동" },
+  { href: "/calendar-match", label: "달력 맞추기" },
   { href: "/info", label: "몽캐슬파티룸 정보" },
   { href: "/admins", label: "관리자 권한 관리" },
 ];
