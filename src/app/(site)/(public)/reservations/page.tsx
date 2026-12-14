@@ -9,6 +9,7 @@ import { SearchBox } from "./search-box";
 import { LedgerTable } from "@/app/(site)/(admin)/ledger/ledger-table";
 import { searchLedger } from "@/lib/search";
 import { isMissingColumn } from "@/lib/missing-column";
+import { must } from "@/lib/load";
 import type { Ledger } from "@/lib/ledger";
 
 export const metadata: Metadata = {
@@ -46,11 +47,12 @@ export default async function CalendarPage({ searchParams }: PageProps<"/reserva
   }
 
   if (!isAdmin) {
-    const [{ data }, { prices, contact }] = await Promise.all([
+    const [res, { prices, contact }] = await Promise.all([
       supabase.from("public_reservations").select("date,package").order("date"),
       loadPublicSettings(),
     ]);
     // 손님 화면은 날짜·패키지만 쓰므로 나머지 칸은 빈 값으로 채워 같은 달력 부품에 넘김
+    const data = must(res); // 못 불러왔는데 달력이 전부 '가능'으로 보이면 안 된다
     const rows: Reservation[] = ((data ?? []) as Pick<Reservation, "date" | "package">[]).map((r, i) => ({
       ...r, id: -(i + 1), kind: "매출", category: "대여", channel: null,
       customer_name: null, customer_phone: null, content: null, headcount: null, amount: 0, note: null, settled: true,
@@ -73,7 +75,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/reserva
     load(`${COLS},start_time,end_time`),
     supabase.from("customers").select("*").in("grade", WARN_GRADES),
   ]);
-  const { data } = isMissingColumn(withTime.error) ? await load(COLS) : withTime;
+  const data = must(isMissingColumn(withTime.error) ? await load(COLS) : withTime);
 
   return (
     <Calendar month={month} today={today} isAdmin toolbar={<SearchBox />}

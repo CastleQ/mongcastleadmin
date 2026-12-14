@@ -2,13 +2,15 @@ import { createClient } from "@/lib/supabase/server";
 import { isWarnGrade, summarize, type Customer } from "@/lib/customers";
 import type { Ledger } from "@/lib/ledger";
 import { CustomerTable } from "./customer-table";
+import { must } from "@/lib/load";
 
 export default async function CustomersPage() {
   const supabase = await createClient();
-  const [{ data: ledger }, { data: saved }] = await Promise.all([
+  const [ledgerRes, savedRes] = await Promise.all([
     supabase.from("ledger").select("*").eq("kind", "매출").order("date"),
     supabase.from("customers").select("*"),
   ]);
+  const [ledger, saved] = [must(ledgerRes), must(savedRes)];
   const rows = summarize((ledger ?? []) as Ledger[], (saved ?? []) as Customer[]);
   const flagged = rows.filter((c) => isWarnGrade(c.grade)).length;
 
