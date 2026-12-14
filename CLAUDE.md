@@ -1,12 +1,12 @@
 # CLAUDE.md
 
 몽캐슬 파티룸 운영관리 admin 사이트. **Next.js 16 + Supabase + Vercel.**
-`main`에 푸시하면 Vercel이 알아서 배포한다. 개발은 `main-rgj31t` 가지에서 하고 `main`으로 옮긴다.
+`main`에 푸시하면 Vercel이 알아서 배포한다(약 30초).
 
-**배포 절차** — `main-rgj31t`에는 아직 `main`에 안 올릴 것(이용 가이드)이 섞여 있어 통째로 합치지 않는다.
-`main-rgj31t` 푸시 → `origin/main`에서 배포 가지를 떼고 **그 커밋만 시간순으로 체리픽** → 테스트·빌드 →
-`main` 푸시 → `main-rgj31t`로 되가져오기. 푸시가 `fetch first`로 막히면 컨테이너가 새로 떠서
-로컬이 뒤처진 것이니 `git fetch` 후 `git rebase origin/<가지>`.
+**배포 절차** — 배포는 사장님이 작업과 함께 요청했을 때만(아니면 묻는다, `docs/운영규칙.md`).
+`origin/main` 기준 작업 가지에서 고치고 → 테스트·빌드 → `git push origin HEAD:main` → `main-rgj31t`에 `main`을 합쳐 푸시
+(scratchpad worktree에서 `git merge origin/main -X theirs`). 다른 세션이 `main`을 앞서 올렸으면 `git rebase origin/main` 후
+검사를 다시 돌리고 푸시. **강제 푸시는 막힌다** → 이미 올린 작업 가지는 `git merge -s ours origin/<가지>`로 이어 붙여 일반 푸시.
 
 **사장님은 비개발자다.** 전문용어를 풀어 쓴다 (예: "git pull" → "최신 파일 내려받기").
 
@@ -24,7 +24,7 @@
 | 특장점·가격·주차·플랫폼 등록 현황 | **admin "몽캐슬파티룸 정보" 메뉴**(Supabase `info_sections`)가 원본. 이 파일에 두지 않는다 |
 | 요금·수수료를 코드에서 쓸 때 | `src/lib/prices.ts`, `src/lib/ledger.ts` 상수 |
 
-## 지금 상태 (2026-11-23)
+## 지금 상태 (2026-12-14)
 
 **끝난 것** — 거래·예약현황·매출현황·보유 게임·응대 템플릿·고객 관리,
 구글캘린더 양방향 연동 1~5단계(수동 동기화까지 쓰는 중),
@@ -40,8 +40,15 @@
 **남은 것**
 - **구글캘린더 푸시 알림** — 도메인이 있어야 된다. 카페24에서 구매 예정.
   → 푸시 코드를 쓰기 전에 **"도메인 구매하셨나요?"를 먼저 물을 것** (사장님 요청).
-- **이용 가이드**(`/guide`) — 2026-12-01 `main`에 올림. 탭 = `guide_sections` 섹션 하나(제목=탭 이름), 맨 앞 '가격' 탭은 요금표 자동.
-  글은 사장님이 '이용 가이드 편집'에서 고친다. 사진은 `public/guide/`(PDF에서 잘라 냄).
+- 2026-12-14 앱 점검(unslop-anything 기준 15/24)에서 안 고친 것: 폰 예약현황 칸 폭 13px, 게임 검색창 이름표·`<h1>` 없음
+  → `docs/sessions/session-2026-12-14.md`. 주소가 3곳에 따로 적힘(`{{주소}}` 자리표 제안만 함).
+
+**이용 가이드**(`/guide`, 2026-12-01~) — 탭 = `guide_sections` 한 줄(제목=탭 이름), 맨 앞 '가격' 탭은 요금표 자동(`PRICE_TAB`).
+글은 사장님이 '이용 가이드 편집'에서 고친다(DB, 되돌리기 있음). 사진은 `public/guide/`.
+글 모양(`globals.css` `.md.guide`): `>` = 주황 상자, `<details class="green">` = 펼치기, `<button data-copy="값">` = 복사 버튼.
+
+**불러오기 실패** — 화면 읽기는 `must(await supabase…)`(`lib/load.ts`)로 감싼다. 실패하면 `(site)/error.tsx` "다시 시도"가 뜬다.
+`data ?? []` 로 삼키면 손님 달력이 전부 '가능', 매출이 0원으로 보인다(2026-12-14 고침). Next 16 `error.tsx` 는 `retry`(not `reset`)를 받는다.
 
 **자리표 한 곳 원칙** — 출입번호처럼 두 곳에 적히는 값은 **핵심 정보 표가 원본**이다.
 문구에 `{{출입 비밀번호}}` 로 쓰면 정보 표에서 끌어오고, 문구 쪽에서 고치면 정보 표가 바뀐다
@@ -84,6 +91,7 @@ ON, 남는 물건(`KEEP_CATEGORIES`: 집기구매·보드게임)만 OFF — 권�
 
 **작업 공간 준비** — `npm ci`는 lock 불일치로 실패한다 → `npm install` 후 `git checkout package-lock.json`.
 `npx tsc --noEmit`이 `PageProps`·`LayoutProps`를 못 찾으면 `npx next typegen` 먼저(코드 문제 아님).
+테스트(`npm test`, Node 기본 러너)의 import 는 `from "./x.ts"` 처럼 확장자를 붙인다. 화면 확인 Playwright 는 `/opt/pw-browsers/chromium`.
 
 ## 절대 규칙 — 기록은 사장님 것이다
 
