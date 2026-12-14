@@ -1,4 +1,5 @@
 import { createClient } from "./supabase/server";
+import { must } from "./load";
 
 /** 이용 가이드 맨 앞 탭. 요금표가 자동으로 들어가고, 제목이 이것인 섹션은 요금표 아래에 붙는다 */
 export const PRICE_TAB = "가격";
@@ -28,12 +29,12 @@ export type GuideVersion = {
  */
 export async function loadPublishedGuide(): Promise<GuideSection[]> {
   const supabase = await createClient();
-  const { data } = await supabase
+  const data = must(await supabase
     .from("guide_sections")
     .select("*")
     .eq("published", true)
     .order("sort_order")
-    .order("id");
+    .order("id"));
   return (data ?? []) as GuideSection[];
 }
 

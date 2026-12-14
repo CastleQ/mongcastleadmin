@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { monthInfo, todayKST } from "@/lib/calendar";
 import { isActive, type Ledger } from "@/lib/ledger";
 import { LedgerTable } from "./ledger-table";
+import { must } from "@/lib/load";
 
 const won = (n: number) => n.toLocaleString("ko-KR");
 
@@ -12,10 +13,10 @@ export default async function LedgerListPage({ searchParams }: PageProps<"/ledge
   const info = monthInfo(month);
 
   const supabase = await createClient();
-  const { data } = await supabase
+  const data = must(await supabase
     .from("ledger").select("*")
     .gte("date", info.start).lte("date", info.end)
-    .order("date", { ascending: false }).order("id", { ascending: false });
+    .order("date", { ascending: false }).order("id", { ascending: false }));
   const rows: Ledger[] = data ?? [];
   const active = rows.filter(isActive); // 취소된 예약은 표에만 보이고 계산엔 안 넣는다
   const cancelled = rows.length - active.length;
