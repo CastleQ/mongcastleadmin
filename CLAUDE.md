@@ -45,7 +45,9 @@
 
 **이용 가이드**(`/guide`, 2026-12-01~) — 탭 = `guide_sections` 한 줄(제목=탭 이름), 맨 앞 '가격' 탭은 요금표 자동(`PRICE_TAB`).
 글은 사장님이 '이용 가이드 편집'에서 고친다(DB, 되돌리기 있음). 사진은 `public/guide/`.
-글 모양(`globals.css` `.md.guide`): `>` = 주황 상자, `<details class="green">` = 펼치기, `<button data-copy="값">` = 복사 버튼.
+글 모양(`globals.css` `.md.guide`): `>` = 주황 상자, `<details class="green">` = 펼치기, `<button data-copy="값">` = 복사 버튼,
+`<div class="shelf">`(사진 옆 칸별 이름표, `top:%`) · `<div class="trio">`(사진 아래 세 칸 글). 가격 탭 자리 = 제목 '가격' 섹션의 순서(빈 글).
+**'음식물 처리 방법'은 이용 방법·시설 사용법 두 곳에 같은 글** — 손님이 자주 물어 일부러 둠. 고칠 땐 둘 다 같이 (사장님 2026-12-16).
 
 **불러오기 실패** — 화면 읽기는 `must(await supabase…)`(`lib/load.ts`)로 감싼다. 실패하면 `(site)/error.tsx` "다시 시도"가 뜬다.
 `data ?? []` 로 삼키면 손님 달력이 전부 '가능', 매출이 0원으로 보인다(2026-12-14 고침). Next 16 `error.tsx` 는 `retry`(not `reset`)를 받는다.

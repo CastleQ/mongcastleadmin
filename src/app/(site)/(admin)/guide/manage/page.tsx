@@ -22,7 +22,7 @@ export default async function GuideManagePage() {
 
       <p className="mb-4 text-sm text-zinc-500">
         섹션 하나가 <Link href="/guide" className="underline hover:text-zinc-900">이용 가이드</Link>의 <b>탭 하나</b>예요. 제목이 탭 이름, ▲▼ 순서가 탭 순서.
-        맨 앞 <b>가격</b> 탭은 요금표가 자동으로 들어가요(제목을 &lsquo;가격&rsquo;으로 쓴 섹션은 요금표 아래에 붙어요).
+        <b>가격</b> 탭은 요금표가 자동으로 들어가요. 제목을 &lsquo;가격&rsquo;으로 쓴 섹션은 요금표 아래에 붙고, 그 섹션의 순서가 가격 탭의 자리예요.
         새 섹션은 <b>비공개</b>로 시작하니 다 쓴 뒤 공개로 바꿔주세요.
         <code>&gt; 내용</code>은 상자, <code>![설명](사진 주소)</code>는 사진,
         <code>&lt;details&gt;&lt;summary&gt;제목&lt;/summary&gt; … &lt;/details&gt;</code>는 펼치기 메뉴(<code>class=&quot;green&quot;</code>이면 번호가 초록),
