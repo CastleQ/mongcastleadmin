@@ -48,4 +48,8 @@ body {
 .md.guide details > .shelf { margin: 0.75rem 1rem 1rem; }
 .md.guide .shelf img { width: 48%; max-height: none; margin: 0; }
 .md.guide .shelf span { position: absolute; left: 51%; right: 0; transform: translateY(-50%); font-size: 0.9rem; line-height: 1.35; word-break: keep-all; }
+/* 사진 아래 세 칸 글: <div class="trio"><img …><span>1</span><span>2</span><span>3</span></div> — 사진 속 물건이 3등분 자리에 있을 때 */
+.md.guide .trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 0.4rem; max-width: 32rem; text-align: center; font-size: 0.9rem; font-weight: 600; word-break: keep-all; }
+.md.guide details > .trio { margin: 0.75rem 1rem 1rem; }
+.md.guide .trio img { grid-column: 1 / -1; width: 100%; max-height: none; margin: 0; }
 .md.guide button[data-copy] { border: 1px solid #d4d4d8; border-radius: 0.25rem; padding: 0.1rem 0.5rem; font-size: 0.8rem; background: #fff; }
