@@ -47,5 +47,5 @@ body {
 .md.guide .shelf { position: relative; max-width: 26rem; margin: 0.75rem 0; }
 .md.guide details > .shelf { margin: 0.75rem 1rem 1rem; }
 .md.guide .shelf img { width: 48%; max-height: none; margin: 0; }
-.md.guide .shelf span { position: absolute; left: 51%; right: 0; transform: translateY(-50%); font-size: 0.9rem; line-height: 1.35; }
+.md.guide .shelf span { position: absolute; left: 51%; right: 0; transform: translateY(-50%); font-size: 0.9rem; line-height: 1.35; word-break: keep-all; }
 .md.guide button[data-copy] { border: 1px solid #d4d4d8; border-radius: 0.25rem; padding: 0.1rem 0.5rem; font-size: 0.8rem; background: #fff; }
