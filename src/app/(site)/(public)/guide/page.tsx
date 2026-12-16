@@ -15,7 +15,8 @@ export const metadata: Metadata = {
 
 /**
  * 공개 이용 가이드. 탭 하나 = guide_sections 섹션 하나(제목이 탭 이름, 순서대로).
- * 맨 앞 '가격' 탭은 요금표가 자동으로 들어가고, 제목이 '가격'인 섹션이 있으면 그 아래에 붙는다.
+ * '가격' 탭은 요금표가 자동으로 들어가고, 제목이 '가격'인 섹션이 있으면 그 아래에 붙는다.
+ * 그 섹션의 순서가 곧 가격 탭의 자리다(없으면 맨 앞).
  * 본문의 {{평일 낮}} 같은 자리표는 현재 요금으로 채워진다.
  */
 export default async function GuidePage({ searchParams }: PageProps<"/guide">) {
@@ -23,7 +24,7 @@ export default async function GuidePage({ searchParams }: PageProps<"/guide">) {
   const [sections, { prices, contact }] = await Promise.all([loadPublishedGuide(), loadPublicSettings()]);
   const md = (body: string) => <div className="md guide" dangerouslySetInnerHTML={{ __html: renderMd(fillPrices(body, prices)) }} />;
   const priceNote = sections.find((s) => s.title === PRICE_TAB);
-  const others = sections.filter((s) => s.title !== PRICE_TAB);
+  const tabs = priceNote ? sections : [{ title: PRICE_TAB, body: "" }, ...sections];
 
   const pricePanel = (
     <div className="space-y-4">
@@ -43,9 +44,9 @@ export default async function GuidePage({ searchParams }: PageProps<"/guide">) {
         <ContactButton contact={contact} />
       </div>
       <GuideTabs
-        tabs={[PRICE_TAB, ...others.map((s) => s.title)]}
+        tabs={tabs.map((s) => s.title)}
         initial={typeof tab === "string" ? tab : PRICE_TAB}
-        panels={[pricePanel, ...others.map((s) => md(s.body))]}
+        panels={tabs.map((s) => (s.title === PRICE_TAB ? pricePanel : md(s.body)))}
       />
     </>
   );
