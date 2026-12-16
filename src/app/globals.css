@@ -52,4 +52,6 @@ body {
 .md.guide .trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 0.4rem; max-width: 32rem; text-align: center; font-size: 0.9rem; font-weight: 600; word-break: keep-all; }
 .md.guide details > .trio { margin: 0.75rem 1rem 1rem; }
 .md.guide .trio img { grid-column: 1 / -1; width: 100%; max-height: none; margin: 0; }
+.md.guide button[data-contact] { display: inline-block; margin-top: 0.4rem; border-radius: 0.25rem; background: #f43f5e; color: #fff; font-weight: 600; font-size: 0.875rem; padding: 0.25rem 0.75rem; }
+.md.guide button[data-contact]:hover { background: #e11d48; }
 .md.guide button[data-copy] { border: 1px solid #d4d4d8; border-radius: 0.25rem; padding: 0.1rem 0.5rem; font-size: 0.8rem; background: #fff; }
