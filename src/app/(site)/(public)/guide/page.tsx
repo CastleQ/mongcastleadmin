@@ -45,8 +45,10 @@ export default async function GuidePage({ searchParams }: PageProps<"/guide">) {
       </div>
       <GuideTabs
         tabs={tabs.map((s) => s.title)}
-        initial={typeof tab === "string" ? tab : PRICE_TAB}
+        // ?tab=4 처럼 섹션 번호로도 연다 — 문자 링크가 짧고, 탭 이름을 바꿔도 안 깨진다
+        initial={typeof tab === "string" ? sections.find((s) => String(s.id) === tab)?.title ?? tab : PRICE_TAB}
         panels={tabs.map((s) => (s.title === PRICE_TAB ? pricePanel : md(s.body)))}
+        contact={contact}
       />
     </>
   );

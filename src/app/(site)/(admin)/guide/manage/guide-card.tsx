@@ -38,7 +38,9 @@ export function GuideCard({ s, html, versions, first, last }: Props) {
         {editing ? (
           <input value={title} onChange={(e) => setTitle(e.target.value)} className={input + " flex-1 font-bold"} />
         ) : (
-          <h3 className={`flex-1 font-bold ${s.published ? "" : "text-zinc-400"}`}>{s.title}</h3>
+          <h3 className={`flex-1 font-bold ${s.published ? "" : "text-zinc-400"}`}>
+            {s.title} <span className="text-xs font-normal text-zinc-400">링크 /guide?tab={s.id}</span>
+          </h3>
         )}
 
         {/* 공개 스위치: 눌러서 바로 바뀜 (되돌리려면 한 번 더 누르면 됨) */}

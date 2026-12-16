@@ -106,13 +106,20 @@ export function ContactButton({ contact }: { contact: Contact | null }) {
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className="rounded bg-rose-500 px-3 py-1 text-sm font-semibold whitespace-nowrap text-white shadow-sm hover:bg-rose-600">파티룸에 연락하기</button>
-      <Modal open={open} onClose={() => setOpen(false)} className="max-w-sm">
-        <div className="p-5 text-sm">
-          <p className="text-base font-bold">예약 문의하기</p>
-          <ContactList contact={contact} />
-          <button type="button" onClick={() => setOpen(false)} className="mt-4 w-full rounded border border-zinc-300 py-2 hover:bg-zinc-50">닫기</button>
-        </div>
-      </Modal>
+      <ContactModal contact={contact} open={open} onClose={() => setOpen(false)} />
     </>
+  );
+}
+
+/** 문의 연락처 창. 이용 가이드 글 속 <button data-contact> 도 이 창을 연다 */
+export function ContactModal({ contact, open, onClose }: { contact: Contact | null; open: boolean; onClose: () => void }) {
+  return (
+    <Modal open={open} onClose={onClose} className="max-w-sm">
+      <div className="p-5 text-sm">
+        <p className="text-base font-bold">예약 문의하기</p>
+        <ContactList contact={contact} />
+        <button type="button" onClick={onClose} className="mt-4 w-full rounded border border-zinc-300 py-2 hover:bg-zinc-50">닫기</button>
+      </div>
+    </Modal>
   );
 }
