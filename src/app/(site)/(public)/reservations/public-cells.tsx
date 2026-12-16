@@ -77,7 +77,7 @@ export function PublicCells({ cells, byDate, today, prices, contact }: Props) {
   );
 }
 
-/** 전화·카톡 오픈채팅 링크 + 복사 버튼. 가격 창과 '파티룸에 연락하기' 창이 함께 쓴다 */
+/** 전화번호(누르면 문자 쓰기)·카톡 오픈채팅 링크 + 복사 버튼. 가격 창과 '파티룸에 연락하기' 창이 함께 쓴다 */
 function ContactList({ contact }: { contact: Contact | null }) {
   const [copied, setCopied] = useState<string | null>(null);
   const copy = async (text: string) => {
@@ -89,7 +89,7 @@ function ContactList({ contact }: { contact: Contact | null }) {
   return (
     <ul className="mt-2 space-y-2">
       <li className="flex items-center gap-2">
-        <a href={`tel:${contact.phone}`} className="flex-1 truncate underline">{contact.phone}</a>
+        <a href={`sms:${contact.phone.replace(/[^\d+]/g, "")}`} className="flex-1 truncate underline">{contact.phone}</a>
         <button type="button" onClick={() => copy(contact.phone)} className="rounded border border-zinc-300 px-2 py-1 text-xs hover:bg-zinc-50">{copied === contact.phone ? "복사됨" : "복사"}</button>
       </li>
       <li className="flex items-center gap-2">
@@ -116,7 +116,7 @@ export function ContactModal({ contact, open, onClose }: { contact: Contact | nu
   return (
     <Modal open={open} onClose={onClose} className="max-w-sm">
       <div className="p-5 text-sm">
-        <p className="text-base font-bold">예약 문의하기</p>
+        <p className="text-base font-bold">문의하기</p>
         <ContactList contact={contact} />
         <button type="button" onClick={onClose} className="mt-4 w-full rounded border border-zinc-300 py-2 hover:bg-zinc-50">닫기</button>
       </div>
