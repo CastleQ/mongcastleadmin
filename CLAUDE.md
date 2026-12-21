@@ -6,7 +6,8 @@
 **배포 절차** — 배포는 사장님이 작업과 함께 요청했을 때만(아니면 묻는다, `docs/운영규칙.md`).
 `origin/main` 기준 작업 가지에서 고치고 → 테스트·빌드 → `git push origin HEAD:main` → `main-rgj31t`에 `main`을 합쳐 푸시
 (scratchpad worktree에서 `git merge origin/main -X theirs`). 다른 세션이 `main`을 앞서 올렸으면 `git rebase origin/main` 후
-검사를 다시 돌리고 푸시. **강제 푸시는 막힌다** → 이미 올린 작업 가지는 `git merge -s ours origin/<가지>`로 이어 붙여 일반 푸시.
+검사를 다시 돌리고 푸시. 합친 뒤엔 `git diff --cached --name-status --diff-filter=D` 로 빠지는 파일을 본다
+(2026-12 `main` 합치기에서 `main`에 없던 기록 3개가 조용히 빠졌다 — 12-21에 되살림). **강제 푸시는 막힌다** → 이미 올린 작업 가지는 `git merge -s ours origin/<가지>`로 이어 붙여 일반 푸시.
 
 **사장님은 비개발자다.** 전문용어를 풀어 쓴다 (예: "git pull" → "최신 파일 내려받기").
 
@@ -73,7 +74,7 @@
   — **한글 조건은 `-G --data-urlencode`** 로 (주소에 그대로 넣으면 빈 응답이 와 JSON 오류가 난다)
 - 쓰기: `-X PATCH "...?id=eq.N"` / `-X POST` + `-H "Content-Type: application/json" -H "Prefer: return=minimal"`. 본문 JSON은 Write로 파일에 쓰고 `--data-binary @파일`
 - **쓰기는 약속대로**: 넣기·고치기·지우기는 **무엇을 몇 건 어떻게 바꾸는지 표로 먼저 보여주고 "해"를 받은 뒤에만**
-  (절대 규칙 0 그대로). 끝나면 **다시 읽어 확인**하고, 사장님께 "새로고침" 안내.
+  (절대 규칙 0 그대로 — 예외는 아래 `reservation-intake` 의 그 예약 한 건뿐). 끝나면 **다시 읽어 확인**하고, 사장님께 "새로고침" 안내.
 - **거래를 직접 넣으면 화면 저장이 하던 일을 대신 해야 한다**: 수수료·실수령은 `calcMoney` 로 계산해 넣고, 중복은 먼저 조회로 확인.
   **구글캘린더엔 안 올라간다** → 사장님이 '구글캘린더 연동' 화면의 **"N건 구글에 올리기"**(오늘 이후 예약만)를 누른다.
   위쪽 "N건 장부로 가져오기"는 반대 방향이니 헷갈리지 않게 안내.
