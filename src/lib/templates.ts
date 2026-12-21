@@ -32,7 +32,35 @@ export function fill(body: string, values: Record<string, string>, drop?: (key: 
  * (옵션은 원래 그랬고, 2026-10-24에 '기타(할인 등)'과 '플랫폼'도 같게 했다 —
  *  할인이 없는데 "기타(할인 등)"이라는 빈 줄이 손님에게 가면 안 된다)
  */
-export const isDropKey = (key: string) => key.includes("옵션") || key.startsWith("기타") || key.includes("플랫폼");
+export const isDropKey = (key: string) => key.includes("옵션") || key.startsWith("기타") || key.includes("플랫폼") || isReviewKey(key);
+
+/**
+ * [리뷰 링크] 칸: 드롭다운(네이버·스페이스클라우드·없음)으로 고르면 그 플랫폼의 리뷰 주소가 들어간다.
+ * '없음'이면 그 칸이 든 **문단(빈 줄 사이)이 통째로** 빠진다 — 리뷰 이벤트 안내 전체 (사장님 2026-12-21)
+ */
+export const REVIEW_LINKS = [
+  { label: "네이버", url: "https://m.booking.naver.com/my/bookings" }, // 내 예약 → 지난 예약 → 리뷰쓰기
+  { label: "스페이스클라우드", url: "https://www.spacecloud.kr/space/81323" }, // 몽캐슬 공간 페이지
+] as const;
+export const isReviewKey = (key: string) => key.includes("리뷰");
+/** 고른 이름 → 주소. 목록에 없는 글자는 그대로(직접 적은 주소) */
+export const reviewUrl = (label: string) => REVIEW_LINKS.find((l) => l.label === label)?.url ?? label;
+
+/** 비운 리뷰 칸이 든 문단을 앞의 빈 줄(맨 앞 문단이면 뒤의 빈 줄)과 함께 뺀다 */
+function dropEmptyReviewParagraphs(body: string, empty: (key: string) => boolean): string {
+  const lines = body.split("\n");
+  const blank = (i: number) => lines[i].trim() === "";
+  const gone = new Set<number>();
+  lines.forEach((ln, i) => {
+    if (![...ln.matchAll(SLOT)].some((m) => isReviewKey(m[1]) && empty(m[1]))) return;
+    let a = i, b = i;
+    while (a > 0 && !blank(a - 1)) a--;
+    while (b < lines.length - 1 && !blank(b + 1)) b++;
+    if (a > 0) a--; else if (b < lines.length - 1) b++;
+    for (let k = a; k <= b; k++) gone.add(k);
+  });
+  return lines.filter((_, i) => !gone.has(i)).join("\n");
+}
 
 /** 칸 뒤에 띄어쓰기 없이 붙은 조사(에서는·에서·으로…). 뒤가 띄어쓰기·문장부호·줄 끝일 때만 — "[플랫폼]이용" 같은 낱말은 안 건드림 */
 const PARTICLES = "(?:(?:에서|에게|으로|에|의|로|을|를|이|가|은|는|와|과|도|만)+(?=[\\s.,!?)]|$))?";
@@ -43,7 +71,7 @@ const PARTICLES = "(?:(?:에서|에게|으로|에|의|로|을|를|이|가|은|�
  */
 export function render(body: string, values: Record<string, string>): string {
   const empty = (key: string) => !(values[key] ?? "").trim();
-  const lines = body.split("\n").filter((ln) => {
+  const lines = dropEmptyReviewParagraphs(body, empty).split("\n").filter((ln) => {
     if (ln.trim() === "") return true; // 원래 있던 빈 줄은 그대로
     // 이 줄에서 '사라질 칸'을 지웠을 때 아무것도 안 남으면 줄째로 버린다
     const rest = ln.replace(new RegExp(SLOT.source, "g"), (_, k: string) => (isDropKey(k) && empty(k) ? "" : "x"));
@@ -98,7 +126,8 @@ export function autoFill(slots: Slot[], r: Ledger): Record<string, string> {
   const options = [overnight ? "밤샘" : "", deposit ? "청소보증금" : "", r.channel === "지인" ? "지인할인" : ""].filter(Boolean);
   const out: Record<string, string> = {};
   for (const { key } of slots) {
-    if (isDateKey(key)) out[key] = r.date;
+    if (isReviewKey(key)) out[key] = REVIEW_LINKS.find((l) => r.channel?.startsWith(l.label))?.label ?? "";
+    else if (isDateKey(key)) out[key] = r.date;
     else if (isOptionKey(key)) out[key] = options.shift() ?? "";
     else if (isPackageKey(key)) out[key] = overnight ? "밤" : r.package ?? "";
     else if (key.includes("보증금")) out[key] = deposit ? `청소보증금 ${won(deposit)}` : "";
