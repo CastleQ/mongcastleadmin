@@ -5,6 +5,7 @@ import type { Ledger } from "@/lib/ledger";
 import { DEFAULT_FIXED_COSTS, DEFAULT_INVESTMENT, assumeReserved, isReserved, byChannel, byContent, byDayType, byPackage, dailyCumulative, dailyEntries, extraBuys, monthBookings, monthNet, monthSales, monthStats, readTarget, recovery, totalBookings, type Bucket } from "@/lib/sales";
 import { DailyChart } from "./daily-chart";
 import { saveTargets } from "./actions";
+import { must } from "@/lib/load";
 
 const won = (n: number) => n.toLocaleString("ko-KR");
 const signed = (n: number) => (n > 0 ? "+" : "") + won(n);
@@ -19,10 +20,11 @@ export default async function SalesPage({ searchParams }: PageProps<"/sales">) {
   const info = monthInfo(month);
 
   const supabase = await createClient();
-  const [{ data: ledger }, { data: settings }] = await Promise.all([
+  const [ledgerRes, settingsRes] = await Promise.all([
     supabase.from("ledger").select("*").eq("cancelled", false).order("date"), // 취소된 예약은 분석에서 뺀다
     supabase.from("settings").select("key,value"),
   ]);
+  const [ledger, settings] = [must(ledgerRes), must(settingsRes)]; // 못 불러왔는데 매출 0원으로 보이면 안 된다
   const setting = Object.fromEntries((settings ?? []).map((r) => [r.key as string, r.value as unknown]));
   const real: Ledger[] = ledger ?? [];
   const rows = withReserved ? assumeReserved(real, today) : real; // 아래 계산은 전부 이 rows 기준

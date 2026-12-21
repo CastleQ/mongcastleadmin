@@ -43,4 +43,15 @@ body {
 .md.guide details ol > li::before { content: counter(step); position: absolute; left: 0; top: 0.1rem; width: 1.6rem; height: 1.6rem; border-radius: 9999px; background: #f87171; color: #fff; font-weight: 700; font-size: 0.85rem; display: flex; align-items: center; justify-content: center; }
 .md.guide details.green ol > li::before { background: #1db86d; }
 .md.guide img { display: block; max-width: 100%; max-height: 28rem; border-radius: 0.75rem; border: 1px solid #e4e4e7; margin: 0.5rem 0; }
+/* 사진 옆 이름표: <div class="shelf"><img …><span style="top:12%">← 설명</span>…</div> — top 은 사진 높이 대비 칸 가운데 */
+.md.guide .shelf { position: relative; max-width: 26rem; margin: 0.75rem 0; }
+.md.guide details > .shelf { margin: 0.75rem 1rem 1rem; }
+.md.guide .shelf img { width: 48%; max-height: none; margin: 0; }
+.md.guide .shelf span { position: absolute; left: 51%; right: 0; transform: translateY(-50%); font-size: 0.9rem; line-height: 1.35; word-break: keep-all; }
+/* 사진 아래 세 칸 글: <div class="trio"><img …><span>1</span><span>2</span><span>3</span></div> — 사진 속 물건이 3등분 자리에 있을 때 */
+.md.guide .trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 0.4rem; max-width: 32rem; text-align: center; font-size: 0.9rem; font-weight: 600; word-break: keep-all; }
+.md.guide details > .trio { margin: 0.75rem 1rem 1rem; }
+.md.guide .trio img { grid-column: 1 / -1; width: 100%; max-height: none; margin: 0; }
+.md.guide button[data-contact] { display: inline-block; margin-top: 0.4rem; border-radius: 0.25rem; background: #f43f5e; color: #fff; font-weight: 600; font-size: 0.875rem; padding: 0.25rem 0.75rem; }
+.md.guide button[data-contact]:hover { background: #e11d48; }
 .md.guide button[data-copy] { border: 1px solid #d4d4d8; border-radius: 0.25rem; padding: 0.1rem 0.5rem; font-size: 0.8rem; background: #fff; }
