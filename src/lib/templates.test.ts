@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Ledger } from "./ledger.ts";
-import { autoFill, fill, fmtDate, placeholders, render, setDefault, shortDate } from "./templates.ts";
+import { autoFill, fill, fmtDate, placeholders, render, reviewUrl, setDefault, shortDate } from "./templates.ts";
 
 test("placeholders: 순서대로, 중복 제거, 기본값 인식", () => {
   assert.deepEqual(placeholders("[날짜]\n[출입 비밀번호=1234*]\n[날짜]"), [
@@ -38,6 +38,15 @@ test("render: 비운 옵션·기타·플랫폼 칸은 흔적 없이 사라진다
   assert.equal(render("[플랫폼]에서는 끝", {}), "끝");
   assert.equal(render("이용료 [플랫폼] 결제완료", {}), "이용료 결제완료");
   assert.equal(render("[플랫폼]이용 안내", {}), "이용 안내"); // 낱말 앞 글자는 조사로 보지 않는다
+});
+
+test("render: 리뷰 칸이 비면(없음) 그 문단이 통째로 빠진다", () => {
+  const body = "인사\r\n\r\n■ 리뷰 이벤트 안내\r\n짧은 리뷰 한 줄\r\n[리뷰 링크]\r\n\r\n감사합니다!";
+  assert.equal(render(body, {}), "인사\n\n감사합니다!");
+  assert.equal(render(body, { "리뷰 링크": reviewUrl("네이버") }), "인사\n\n■ 리뷰 이벤트 안내\n짧은 리뷰 한 줄\nhttps://m.booking.naver.com/my/bookings\n\n감사합니다!");
+  assert.equal(render("[리뷰 링크]\n\n끝", {}), "끝"); // 맨 앞 문단이면 뒤 빈 줄과 함께
+  assert.equal(reviewUrl("https://직접"), "https://직접");
+  assert.equal(autoFill(placeholders("[리뷰 링크]"), { channel: "스페이스클라우드" } as Ledger)["리뷰 링크"], "스페이스클라우드");
 });
 
 test("setDefault: 기본값 추가/교체, 여러 곳 동시에, 지우기, 대괄호 방지", () => {

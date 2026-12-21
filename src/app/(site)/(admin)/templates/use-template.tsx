@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { Fragment, useState, useTransition } from "react";
-import { fmtDate, isDateKey, isDropKey, isOptionKey, isPackageKey, isPlatformKey, isTotalKey, placeholders, PLATFORMS, render } from "@/lib/templates";
+import { fmtDate, isDateKey, isDropKey, isOptionKey, isPackageKey, isPlatformKey, isReviewKey, isTotalKey, placeholders, PLATFORMS, render, REVIEW_LINKS, reviewUrl } from "@/lib/templates";
 import { extraPeopleFee, ledgerAmount, optionText, packageQuote, QUOTE_PACKAGES, quoteOptions, quoteTotal, templateDeposit } from "@/lib/quote";
 import { todayKST } from "@/lib/calendar";
 import { packageTime } from "@/lib/hours";
@@ -98,7 +98,8 @@ export function UseTemplate({ templateId, templateName, body, phone, initial = {
   const shown: Record<string, string> = {};
   for (const { key } of slots) {
     const v = values[key] ?? "";
-    shown[key] = isDateKey(key) ? (/^\d{4}-\d{2}-\d{2}$/.test(v) ? fmtDate(v) : v)
+    shown[key] = isReviewKey(key) ? reviewUrl(v)
+      : isDateKey(key) ? (/^\d{4}-\d{2}-\d{2}$/.test(v) ? fmtDate(v) : v)
       : isPackageKey(key) && quote ? quote.text
       : isOptionKey(key) ? (v ? optionText(v, prices, pkg, people) : "")
       : key === feeKey ? (usageFee || v)
@@ -226,7 +227,12 @@ export function UseTemplate({ templateId, templateName, body, phone, initial = {
                         )}
                       </span>
                     </span>
-                    {date ? <input type="date" value={/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ""} onChange={(e) => set(s.key, e.target.value)} className={input} />
+                    {isReviewKey(s.key) ? (
+                      <select value={v} onChange={(e) => set(s.key, e.target.value)} className={input}>
+                        {REVIEW_LINKS.map((l) => <option key={l.label} value={l.label}>{l.label}</option>)}
+                        <option value="">없음 (리뷰 안내 빼기)</option>
+                      </select>
+                    ) : date ? <input type="date" value={/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ""} onChange={(e) => set(s.key, e.target.value)} className={input} />
                       : isPackageKey(s.key) ? <Pick options={QUOTE_PACKAGES} value={v} onChange={(x) => set(s.key, x)} />
                       : isPlatformKey(s.key) ? <Pick options={PLATFORMS} value={v} onChange={(x) => set(s.key, x)} allowEmpty emptyLabel="없음" />
                       : isOptionKey(s.key) ? <Pick options={quoteOptions(prices, pkg).map((o) => o.label)} value={v} onChange={(x) => set(s.key, x)} allowEmpty />
