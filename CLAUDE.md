@@ -150,6 +150,7 @@ ON, 남는 물건(`KEEP_CATEGORIES`: 집기구매·보드게임)만 OFF — 권�
 
 ## 세션 기록
 
-작업이 한 덩어리 끝나면 `docs/sessions/session-YYYY-MM-DD.md`에 기록을 남긴다
+대화 중에는 쓰지 않고, 사장님이 "작업 종료"라고 하거나 마무리 질문에 확인하면
+`docs/sessions/session-YYYY-MM-DD.md`에 기록을 남긴다 (개인 지침과 통일, 2026-12-23)
 (하루에 여러 번이면 `-2`, `-3`). 틀과 규칙은 `docs/sessions/README.md`.
 새 세션을 시작할 때 최근 기록 한두 개를 읽으면 흐름을 금방 따라잡는다.
