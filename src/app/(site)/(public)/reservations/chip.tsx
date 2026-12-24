@@ -5,19 +5,22 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { groupBuys, type Reservation } from "@/lib/calendar";
 import { navigateOnTap } from "@/lib/tap";
 import { timeRange } from "@/lib/hours";
-import { placePopover } from "@/lib/popover";
+import { placePopover, shiftIntoView } from "@/lib/popover";
 
 type Props = { r: Reservation; className: string; alignRight: boolean; children: ReactNode; highlight?: boolean; dim?: boolean };
 
 const won = (n: number) => n.toLocaleString("ko-KR") + "원";
 
-/** 설명 창이 뜰 때(그려지기 전) 자리를 재서, 화면 아래로 잘리면 칸 위로 올린다 */
+/** 설명 창이 뜰 때(그려지기 전) 자리를 재서, 화면 아래로 잘리면 칸 위로 올리고, 옆으로 잘리면(폰) 안으로 민다 */
 const place = (el: HTMLElement | null) => {
   if (!el?.parentElement) return;
   const box = el.parentElement.getBoundingClientRect();
   const { up, maxHeight } = placePopover(box.top, box.bottom, el.offsetHeight, document.documentElement.clientHeight);
   if (up) { el.style.top = "auto"; el.style.bottom = "100%"; }
   if (maxHeight !== null) { el.style.maxHeight = `${maxHeight}px`; el.style.overflowY = "auto"; }
+  const { left, right } = el.getBoundingClientRect();
+  const dx = shiftIntoView(left, right, document.documentElement.clientWidth);
+  if (dx) el.style.transform = `translateX(${dx}px)`;
 };
 
 /**
