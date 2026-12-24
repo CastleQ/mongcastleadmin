@@ -10,7 +10,7 @@ import { GuideTabs } from "./guide-tabs";
 
 export const metadata: Metadata = {
   title: "몽캐슬 파티룸 - 이용 가이드",
-  description: "시설 사용법, 가격, 오시는 길, 주차, 보증금 환급 받는 법을 안내해 드려요.",
+  description: "시설 사용법, 가격, 오시는 길, 주차, 보증금 환급 방법을 안내해 드려요.",
 };
 
 /**
