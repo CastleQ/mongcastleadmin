@@ -47,7 +47,9 @@ export function totalBookings(rows: Ledger[], today: string): number {
 
 export const isReserved =(r: Ledger, today: string) => !r.settled && r.kind === "매출" && r.date >= today;
 export function assumeReserved(rows: Ledger[], today: string): Ledger[] {
-  return rows.map((r) => (isReserved(r, today) ? { ...r, settled: true } : r));
+  // 월세는 날짜가 지나도 반드시 나가는 돈이라 정산 전이어도 뺀다. 다른 지출은 정산을 켠 것만 (2026-12-24 사장님 결정)
+  const isRent = (r: Ledger) => r.kind === "매입" && r.category === "월세기타";
+  return rows.map((r) => (isReserved(r, today) || isRent(r) ? { ...r, settled: true } : r));
 }
 
 export type MonthStats = {
