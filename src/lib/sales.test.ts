@@ -75,6 +75,21 @@ test("assumeReserved: 오늘 이후 미정산 매출만 정산된 것으로, 지
   assert.equal(assumeReserved(withPast, "2026-09-01").find((r) => r.id === 8)?.settled, false); // 매입은 건드리지 않음
 });
 
+test("assumeReserved: 미정산 월세는 순이익에서 빼고(날짜 지나도), 다른 미정산 지출은 그대로", async () => {
+  const { assumeReserved, monthSales } = await import("./sales.ts");
+  const jan: Ledger[] = [
+    { ...base, id: 1, date: "2027-01-02", net: 1000000 },
+    { ...base, id: 2, date: "2027-01-01", kind: "매입", category: "월세기타", settled: false, amount: 775000, net: -775000 },
+    { ...base, id: 3, date: "2027-01-05", kind: "매입", category: "광고비", settled: false, amount: 30000, net: -30000 },
+    { ...base, id: 4, date: "2027-01-05", kind: "매입", category: "보드게임", settled: false, amount: 50000, net: -50000 },
+  ];
+  for (const today of ["2026-12-24", "2027-01-20"]) {
+    assert.equal(monthNet(assumeReserved(jan, today), "2027-01"), 225000);
+    assert.equal(monthSales(assumeReserved(jan, today), "2027-01"), 1000000); // 매출은 그대로
+  }
+  assert.equal(monthNet(jan, "2027-01"), 1000000); // '정산 완료만' 보기는 정산을 켠 것만
+});
+
 test("예약 건수: 대여 매출만, 이용 날짜가 그 달, 확정/미정산 따로 · 누적은 오늘까지 확정만", () => {
   const b: Ledger[] = [
     { ...base, id: 1, date: "2026-10-03" },                          // 확정
