@@ -5,10 +5,20 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { groupBuys, type Reservation } from "@/lib/calendar";
 import { navigateOnTap } from "@/lib/tap";
 import { timeRange } from "@/lib/hours";
+import { placePopover } from "@/lib/popover";
 
 type Props = { r: Reservation; className: string; alignRight: boolean; children: ReactNode; highlight?: boolean; dim?: boolean };
 
 const won = (n: number) => n.toLocaleString("ko-KR") + "원";
+
+/** 설명 창이 뜰 때(그려지기 전) 자리를 재서, 화면 아래로 잘리면 칸 위로 올린다 */
+const place = (el: HTMLElement | null) => {
+  if (!el?.parentElement) return;
+  const box = el.parentElement.getBoundingClientRect();
+  const { up, maxHeight } = placePopover(box.top, box.bottom, el.offsetHeight, document.documentElement.clientHeight);
+  if (up) { el.style.top = "auto"; el.style.bottom = "100%"; }
+  if (maxHeight !== null) { el.style.maxHeight = `${maxHeight}px`; el.style.overflowY = "auto"; }
+};
 
 /**
  * 관리자 달력 칩. 마우스 올리면(또는 폰에서 한 번 터치) 예약 정보 팝오버, 클릭(두 번째 터치)하면 거래 수정으로.
@@ -53,7 +63,7 @@ export function Chip({ r, className, alignRight, children, highlight = false, di
         // 팝오버 자체도 거래 수정으로 가는 링크다 — 폰에선 설명이 뜨면 손가락이 자연히 거기로 간다 (사장님이 실제로 그러셨음).
         // role="tooltip" 은 뺐다 — 이제 누를 수 있는 링크라서 '설명 상자'로 읽히면 안 된다
         // 칩과 붙여 둔다(mt 없음): 틈을 두면 마우스가 그 틈에서 칩 밖으로 나가 팝오버가 닫혀 PC에서 누를 수 없다
-        <Link href={`/ledger/${r.id}`} data-popover className={`absolute top-full z-20 block w-max max-w-64 rounded-lg border p-2.5 text-left text-xs leading-relaxed shadow-lg hover:brightness-95 ${bg} ${alignRight ? "right-0" : "left-0"} [writing-mode:horizontal-tb]`}>
+        <Link href={`/ledger/${r.id}`} ref={place} data-popover className={`absolute top-full overscroll-contain z-20 block w-max max-w-64 rounded-lg border p-2.5 text-left text-xs leading-relaxed shadow-lg hover:brightness-95 ${bg} ${alignRight ? "right-0" : "left-0"} [writing-mode:horizontal-tb]`}>
           {r.kind === "매입" ? (
             <>
               <p className={line}><span className="font-semibold">지출 · {r.category}</span>{sep}<span className="tabular-nums">{won(r.amount)}</span></p>
@@ -113,7 +123,7 @@ export function BuyChip({ rows, className, alignRight, highlightId = null }: { r
         <button type="button" className={`${className} w-full ${ring}`} onClick={() => show(true)}>{label}</button>
       )}
       {open && (
-        <div data-popover className={`absolute top-full z-20 w-max min-w-44 max-w-72 rounded-lg border border-orange-200 bg-orange-50 p-2.5 text-left text-xs leading-relaxed shadow-lg ${alignRight ? "right-0" : "left-0"}`}>
+        <div ref={place} data-popover className={`absolute top-full overscroll-contain z-20 w-max min-w-44 max-w-72 rounded-lg border border-orange-200 bg-orange-50 p-2.5 text-left text-xs leading-relaxed shadow-lg ${alignRight ? "right-0" : "left-0"}`}>
           {groupBuys(rows).map((g) => (
             <div key={g.category} className="mb-1.5 last:mb-0">
               <p className="flex justify-between gap-3 font-semibold"><span>{g.category}</span><span className="tabular-nums">{won(g.total)}</span></p>

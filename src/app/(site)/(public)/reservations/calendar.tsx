@@ -72,6 +72,8 @@ export function Calendar({ month: initialMonth, today, isAdmin, rows, flagged = 
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; // 가로 스와이프는 그대로
+      const pop = (e.target as Element).closest("[data-popover]");
+      if (pop && pop.scrollHeight > pop.clientHeight) return; // 긴 설명 창은 그 안에서 굴려 본다
       e.preventDefault();
       const now = Date.now();
       if (now < until.current) return;
