@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "몽캐슬 달력 맞추기",
+  "version": "1.0",
+  "description": "장부의 예약을 보고 네이버·스페이스클라우드에서 막을 칸을 막습니다. 2시간마다, 또는 [예약 막기]를 누르면 시작합니다.",
+  "permissions": ["scripting", "storage", "alarms", "notifications"],
+  "host_permissions": [
+    "https://partner.booking.naver.com/*",
+    "https://partner.spacecloud.kr/*",
+    "https://mongcastleadmin.vercel.app/*"
+  ],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "icons": { "128": "icon.png" },
+  "action": { "default_title": "몽캐슬 달력 맞추기", "default_popup": "popup.html", "default_icon": "icon.png" }
+}

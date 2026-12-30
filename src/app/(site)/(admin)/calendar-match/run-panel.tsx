@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { useFormStatus } from "react-dom";
 import { requestRun } from "./actions";
 
-/** PC 프로그램 상태와 [지금 맞추기]. 기다리는 동안만 10초마다 화면을 새로 읽는다 */
+/** 확장프로그램 상태와 [예약 막기]. 기다리는 동안만 10초마다 화면을 새로 읽는다 */
 export function RunPanel({ busy, tone, message }: { busy: boolean; tone: "ok" | "warn"; message: string }) {
   const router = useRouter();
   useEffect(() => {
@@ -25,7 +25,7 @@ function RunButton({ busy }: { busy: boolean }) {
   const { pending } = useFormStatus();
   return (
     <button disabled={busy || pending} className="rounded bg-zinc-900 px-4 py-2 font-semibold text-white disabled:opacity-50">
-      {busy || pending ? "맞추는 중…" : "지금 맞추기"}
+      {busy || pending ? "막는 중…" : "예약 막기"}
     </button>
   );
 }

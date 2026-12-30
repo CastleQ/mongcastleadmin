@@ -1,5 +1,5 @@
 /**
- * '달력 맞추기' PC 프로그램(tools/naver-block/watch.mjs)과 admin이 주고받는 쪽지.
+ * '달력 맞추기' 웨일 확장프로그램(tools/block-extension)과 admin이 주고받는 쪽지.
  * settings 표의 두 줄을 쓴다: 버튼을 누른 시각(block_request)과 프로그램이 알려 온 상태(block_status).
  */
 export const REQUEST_KEY = "block_request";
@@ -24,7 +24,7 @@ export function parseStatus(body: object | null | undefined, now: string): RunSt
   return { state, note: (text(body, "note") ?? "").slice(0, 300), at: iso(text(body, "at")) ?? now, next: iso(text(body, "next")), handled: iso(text(body, "handled")) };
 }
 
-/** 프로그램은 1분마다 신호를 보낸다 → 5분 넘게 없으면 PC나 프로그램이 꺼진 것 */
+/** 프로그램은 1분마다 신호를 보낸다 → 5분 넘게 없으면 PC나 웨일이 꺼진 것 */
 export const isOnline = (s: RunStatus | null, now: number) => !!s && now - Date.parse(s.at) < 5 * 60_000;
 export const isPending = (request: string | null, s: RunStatus | null) =>
   !!request && (!s?.handled || Date.parse(request) > Date.parse(s.handled));
