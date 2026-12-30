@@ -22,6 +22,12 @@ const draw = async () => {
 };
 draw();
 chrome.storage.onChanged.addListener(draw);
-$("every").onchange = () => chrome.storage.local.set({ every: $("every").value });
+$("every").onchange = async () => {
+  const every = $("every").value, toast = $("toast");
+  await chrome.storage.local.set({ every });
+  toast.textContent = "";
+  void toast.offsetWidth; // 연달아 바꿔도 처음부터 다시 보이게
+  if (every !== "manual") toast.textContent = "💡 이 시각에 PC와 브라우저가 켜져 있고, admin·플랫폼에 로그인되어 있어야 해요.";
+};
 $("go").onclick = () => chrome.runtime.sendMessage({ type: "run" });
 $("fails").onclick = async () => { await chrome.runtime.sendMessage({ type: "fails" }); window.close(); };

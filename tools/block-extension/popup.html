@@ -14,14 +14,18 @@
   .cell b { font-weight: 600; }
   .ok, .no { white-space: nowrap; }
   .no { font-weight: 700; }
-  footer { padding: 10px 16px 12px; }
+  footer { position: relative; padding: 10px 16px 12px; }
+  /* 2초 보이고 1초에 걸쳐 사라진다 */
+  #toast:not(:empty) { position: absolute; left: 16px; right: 16px; bottom: calc(100% + 6px); padding: 8px 12px; border-radius: 4px; background: var(--ink); color: var(--bg); font-size: 13px; pointer-events: none; animation: gone 1s linear 2s forwards; }
+  @keyframes gone { to { opacity: 0; visibility: hidden; } }
   .every { align-items: center; white-space: nowrap; }
   select { padding: 3px 6px; font-size: 13px; }
 </style>
-<header class="band"><div class="top"><h1>달력 맞추기</h1><a href="https://mongcastleadmin.vercel.app/calendar-match" target="_blank">admin에서 보기</a></div><p id="note" aria-live="polite"></p></header>
+<header class="band"><div class="top"><h1>달력 맞추기</h1><a href="https://mongcastleadmin.vercel.app/reservations" target="_blank">admin에서 보기</a></div><p id="note" aria-live="polite"></p></header>
 <div class="row do"><button id="fails" hidden></button><button id="go" class="accent">예약 막기</button></div>
 <div id="out"></div>
 <footer>
+  <div id="toast" role="status"></div>
   <div class="every"><label for="every">자동으로 막기</label><select id="every"></select></div>
   <p id="next" class="sub"></p>
 </footer>

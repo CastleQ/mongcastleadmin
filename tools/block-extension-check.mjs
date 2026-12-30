@@ -38,7 +38,7 @@ const naverPage = ({ product, now, booked, shift, extra, save }) => `<body>${ext
 <div>예약현황 <span>${booked}</span> / <span>1</span></div><button onclick="${save || `fetch('/save?p=${product}&s='+encodeURIComponent(s.textContent))`}">설정변경</button></aside><script>setTimeout(()=>a.hidden=false,1500)</script></body>`;
 
 /** cells = admin이 알려 주는 칸 [플랫폼, 상품, 시간, 예약으로 참] · naver = 상품별 [상태, 예약 수] · play = 누른 뒤 더 할 일 */
-async function scenario({ cells = [], naver = {}, shift = 0, extra = "", save = "", broken = false, list = [], kakao = "", adminOut = false, putFails = false, auto = false, setup = "", play }, port) {
+async function scenario({ cells = [], naver = {}, shift = 0, extra = "", save = "", broken = false, list = [], kakao = "", adminOut = false, putFails = false, auto = false, setup = "", worker = "", play }, port) {
   const st = { naver: Object.fromEntries(Object.values(NV).map((p) => [p, naver[p] ?? ["예약가능", 0]])), log: [], marks: [], beats: [], request: null, visits: 0, out: !!kakao, list: list.map(([p, m, s, e, n]) => ({ d: "2027-3-10", p, m, s, e, n })) };
   const srv = createServer({ key: readFileSync(join(pem, "k")), cert: readFileSync(join(pem, "c")) }, async (q, r) => {
     const host = q.headers.host, u = new URL(q.url, `https://${host}`), g = (k) => u.searchParams.get(k);
@@ -77,6 +77,7 @@ async function scenario({ cells = [], naver = {}, shift = 0, extra = "", save = 
   const state = () => ev("(async () => ({ busy: (await chrome.storage.session.get('busy')).busy, mem: (await chrome.storage.local.get('mem')).mem }))()");
   const until = async (f, sec = 200) => { for (let i = 0; i < sec * 2; i++) { const s = await state(); if (await f(s ?? {})) return true; await W(500); } return false; };
   if (setup) await ev(setup);
+  if (worker) await (await link((await api("/list")).find((t) => t.url === `chrome-extension://${ID}/background.js`).webSocketDebuggerUrl))("Runtime.evaluate", { expression: worker });
   if (!auto) await ev("document.getElementById('go').click()");
   /** 다음 루틴이 된 것처럼 하고, 끝날 때까지 기다린다 */
   const routine = async () => { await ev("(async () => { const { mem } = await chrome.storage.local.get('mem'); await chrome.storage.local.set({ mem: { ...mem, last: 1 } }); await chrome.alarms.create('tick', { delayInMinutes: 0.02, periodInMinutes: 1 }); })()"); return until((s) => !s.busy && s.mem.last > 1, 90); };
@@ -107,14 +108,19 @@ const [N, S] = ["네이버", "스페이스클라우드"];
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const still = (r) => !r.log.length && !r.marks.length;
 const day = [[S, "낮타임"]];
+/** 탭 열기·닫기를 n번씩 거절하는 웨일 흉내 (탭을 끌고 있을 때) */
+const drag = (n) => `for (const k of ["create", "remove"]) { const real = chrome.tabs[k].bind(chrome.tabs); let left = ${n}; chrome.tabs[k] = (...a) => left-- > 0 ? Promise.reject(new Error("Tabs cannot be edited right now (user may be dragging a tab).")) : real(...a); }`;
 // 간격 계산과 추천 규칙
-const { nextAt } = await import("./block-extension/schedule.js"), { reason } = await import("./block-extension/reasons.js");
+const { getEvery, nextAt } = await import("./block-extension/schedule.js"), { known, reason } = await import("./block-extension/reasons.js");
 const t = new Date(2027, 2, 10, 21, 5).getTime();
 assert.equal(nextAt(t, "10"), t + 600_000);
 assert.equal(nextAt(t, "midnight"), new Date(2027, 2, 11).getTime());
 assert.equal(nextAt(t, "manual"), null);
+globalThis.chrome = { storage: { local: { get: async () => ({}) } } };
+assert.equal(await getEvery(), "midnight");
 assert.ok(nextAt(0, "720") <= Date.now());
 assert.deepEqual([reason("slow", 2).pick, reason("slow", 3).pick, reason("login", 9).pick, reason("모름").pick], ["next", "manual", "next", "next"]);
+assert.deepEqual(["Tabs cannot be edited right now (user may be dragging a tab).", "Frame with ID 0 is showing error page", "No tab with id: 3.", "x"].map(known), ["drag", "slow", "tab", undefined]);
 const cases = [
   ["네이버: 빈 칸은 막고, 손으로 막은 칸은 기록만, 손님 예약 칸은 알림", { cells: [[N, "낮타임"], [N, "밤타임"], [N, "하루종일"]], naver: { 밤타임: ["예약불가", 0], 하루종일: ["예약가능", 1] } }, (r) => same(r.log, ["낮타임 예약불가"]) && same(r.marks, ["네이버 낮타임 AI", "네이버 밤타임 사장님"]) && r.text.includes("1칸을 새로") && r.codes === "customer"],
   ["네이버: '예약으로 참'인데 비어 있으면 막고 기록은 안 함", { cells: [[N, "낮타임", "", true], [N, "밤타임", "", true]], naver: { 밤타임: ["예약가능", 1] } }, (r) => same(r.log, ["낮타임 예약불가"]) && !r.marks.length && !r.codes && r.mem.checked.keys.length === 2],
@@ -129,10 +135,12 @@ const cases = [
     await nextDay(); await routine(); const still = st.visits > v && !st.log.length && await badge() === "" && (await state()).mem.note.includes("새로 막은 칸은 없어요");
     st.naver.낮타임 = ["예약가능", 0]; await nextDay(); await routine(); return clear && quiet && still; } }, (r) => r.played && same(r.log, ["낮타임 예약불가"]) && same(r.marks, ["네이버 낮타임 AI"]) && !r.codes],
   ["실패 창: [알아서 하기]는 고르지 않은 것을 모두 추천대로", { cells: [[N, "낮타임"], [S, "시간당", "18:30~21시"]], naver: { 낮타임: ["예약가능", 1] }, play: async ({ state, failPage, badge }) => { const { after } = await failPage("알아서 하기"); const f = Object.values((await state()).mem.fails); return after.includes("막았어요") && await badge() === "" && same(f.map((x) => `${x.code} ${x.choice}`).sort(), ["customer skip", "half manual"]); } }, (r) => r.played && !r.log.length && !r.marks.length && r.tabs[0].includes("spacecloud"), 1],
+  ["탭: 끄는 동안엔 기다렸다가 이어서 막고, 일하던 탭도 닫음", { cells: [[N, "낮타임"], [N, "밤타임"], [S, "낮타임"]], worker: drag(4) }, (r) => r.log.length === 3 && r.marks.length === 3 && !r.codes],
+  ["탭: 1분 넘게 못 열면 칸마다가 아니라 한 번만 알림", { cells: [[N, "낮타임"], [N, "밤타임"]], worker: drag(1e9) }, (r) => still(r) && r.codes === "drag"],
   ["간격: 수동이면 저절로 안 하고, 고르면 다음 시각이 바뀜", { cells: [[N, "낮타임"]], auto: true, setup: "chrome.storage.local.set({ every: 'manual', mem: { last: 1 } })", play: async ({ st, ev, until }) => { await until(() => st.beats.length > 1, 100); const quiet = !st.visits && st.beats.every((b) => b.next === null), said = await ev("document.getElementById('next').textContent"); await ev("(() => { const e = document.getElementById('every'); e.value = '30'; e.dispatchEvent(new Event('change')); })()"); await until((s) => !s.busy && s.mem.last > 1, 100); return quiet && said.includes("누를 때만"); } }, (r) => r.played && r.log.length === 1 && r.every.includes("다음 자동막기: ") && Math.abs(Date.parse(r.beats.at(-1).next) - r.mem.last - 30 * 60_000) < 1000],
   ["네이버: 확인 창이 뜨면 취소하고 멈춤", { cells: [[N, "낮타임"]], save: "if(confirm('정말?'))fetch('/save?s=x')" }, (r) => still(r) && r.codes === "dialog" && Object.values(r.mem.fails)[0].detail.includes("정말?")],
   ["네이버: 저장이 안 먹으면 기록하지 않고 멈춤", { cells: [[N, "낮타임"]], broken: true }, (r) => r.log.length === 1 && !r.marks.length && r.codes === "notsaved"],
-  ["저절로: 버튼 없이 시작해 막고, 2시간 안엔 쉬고, admin 버튼을 누르면 또 함", { cells: [[N, "낮타임"]], auto: true, play: async ({ st, until }) => { const n = st.beats.length, v = st.visits; await until(() => st.beats.length > n, 70); const quiet = st.visits === v && !st.beats.slice(n).some((b) => b.state === "작업 중"); st.request = "2027-01-05T03:00:00.000Z"; return quiet && until((s) => s.mem?.handled === st.request && !s.busy, 80); } }, (r) => r.log.length === 1 && same(r.marks, ["네이버 낮타임 AI"]) && r.played && r.beats[0].state === "대기"],
+  ["저절로: 버튼 없이 시작해 막고, 자정까진 쉬고, admin 버튼을 누르면 또 함", { cells: [[N, "낮타임"]], auto: true, play: async ({ st, until }) => { const n = st.beats.length, v = st.visits; await until(() => st.beats.length > n, 70); const quiet = st.visits === v && !st.beats.slice(n).some((b) => b.state === "작업 중"); st.request = "2027-01-05T03:00:00.000Z"; return quiet && until((s) => s.mem?.handled === st.request && !s.busy, 80); } }, (r) => r.log.length === 1 && same(r.marks, ["네이버 낮타임 AI"]) && r.played && r.beats[0].state === "대기"],
   ["admin 로그인이 풀려 있으면 아무것도 안 하고 알림", { cells: [[N, "낮타임"]], adminOut: true }, (r) => still(r) && !r.visits && r.mem.login && r.mem.note.includes("로그인이 필요")],
   ["스클: 빈 낮은 종일로, 하루종일은 10~24로 막음", { cells: [[S, "낮타임"], [S, "하루종일"]], list: [["하루종일", "확", 0, 9, "김**"]] }, (r) => same(r.log, ["낮타임 2027-3-10 0~24 AI막기 AI 달력맞추기 장부#77", "하루종일 2027-3-10 10~24 AI막기 AI 달력맞추기 장부#77"]) && same(r.marks, [`${S} 낮타임 AI`, `${S} 하루종일 AI`])],
   ["스클: 시간당은 모자란 시간만 채움", { cells: [[S, "시간당", "0~9시, 18~24시"]], list: [["시간당", "추", 0, 9, "AI막기"], ["시간당", "확", 18, 20, "박**"]] }, (r) => r.log.length === 1 && r.log[0].startsWith("시간당 2027-3-10 20~24") && same(r.marks, [`${S} 시간당 0~9시, 18~24시 AI`])],
