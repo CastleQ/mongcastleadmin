@@ -1,8 +1,8 @@
-// block.mjs 점검용: 진짜 사이트가 아니라 이 PC 안의 가짜 화면으로 막기·기록·멈춤 조건을 확인한다.
+// block.mjs·watch.mjs 점검용: 진짜 사이트가 아니라 이 PC 안의 가짜 화면으로 막기·기록·멈춤 조건을 확인한다.
 // 실행: node tools/naver-block/check.mjs        (일부만: node tools/naver-block/check.mjs 카카오)
 import assert from "node:assert";
 import { spawn } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -34,9 +34,9 @@ function dm(){mh.textContent=lab(k);mt.innerHTML=rows(days(k).map(([d,on])=>"<td
 async function sv(){dlg.hidden=true;await fetch("/add?"+new URLSearchParams({p:p.value,d:start_day.value.match(/\\d+/g).slice(0,3).join("-"),s:parseInt(shour.selectedOptions[0].text),e:parseInt(ehour.selectedOptions[0].text),n:reserve_name.value,memo:reserve_memo.value}));mv(0)}
 mv(0);</script></body>`;
 
-async function scenario({ answers = "\ny\n", extra = "", shift = 0, broken = false, save = "", login = false, kakao = "", logoutAt = 0, prior = [], cells = NAVER, filled = [], list = [] }, port) {
+async function scenario({ answers = "\ny\n", extra = "", shift = 0, broken = false, save = "", login = false, kakao = "", logoutAt = 0, prior = [], cells = NAVER, filled = [], list = [], watch = null }, port) {
   // 네이버: 낮=비어 있음, 밤=사장님이 손으로 막음, 하루종일=네이버 손님 예약 있음
-  const st = { 낮타임: "예약가능", 밤타임: "예약불가", 하루종일: "예약가능", saves: [], adds: [], marks: [], needLogin: login, out: !!kakao, opens: 0, clicks: 0, list: list.map(([p, m, s, e, n]) => ({ p, d: "2027-3-10", m, s, e, n })) };
+  const st = { 낮타임: "예약가능", 밤타임: "예약불가", 하루종일: "예약가능", saves: [], adds: [], marks: [], beats: [], request: null, needLogin: login, out: !!kakao, opens: 0, clicks: 0, list: list.map(([p, m, s, e, n]) => ({ p, d: "2027-3-10", m, s, e, n })) };
   const srv = createServer(async (q, r) => {
     const u = new URL(q.url, "http://x");
     const g = (k) => u.searchParams.get(k);
@@ -44,6 +44,11 @@ async function scenario({ answers = "\ny\n", extra = "", shift = 0, broken = fal
     if (u.pathname === "/save") { st.saves.push(g("p")); if (!broken) st[g("p")] = g("s"); return r.end("ok"); }
     if (u.pathname === "/list") { await new Promise((ok) => setTimeout(ok, +g("delay"))); return r.end(JSON.stringify(st.list.filter((x) => x.p === SC[g("p")]))); }
     if (u.pathname === "/add") { st.adds.push(`${SC[g("p")]} ${g("d")} ${g("s")}~${g("e")} ${g("n")} ${g("memo").replace(/\d{4}-\d\d-\d\d/, "")}`); if (!broken) st.list.push({ p: SC[g("p")], d: g("d"), m: "추", s: g("s"), e: g("e"), n: g("n") }); return r.end("ok"); }
+    if (u.pathname === "/api/block-run") {
+      let b = ""; for await (const x of q) b += x;
+      st.beats.push(JSON.parse(b)); r.setHeader("content-type", "application/json");
+      return r.end(JSON.stringify({ request: st.request }));
+    }
     if (u.pathname === "/reservation-calendar" && ++st.opens === logoutAt) st.out = true;
     if (u.pathname === "/reservation-calendar" && st.out) { r.statusCode = 302; r.setHeader("location", "/auth/login"); return r.end(); }
     if (u.pathname === "/auth/login") return r.end(`<h1>호스트 로그인</h1><button>네이버로 호스트 로그인</button><button onclick="location.href='/kakao'"><i></i>카카오로 호스트 로그인</button>`);
@@ -73,12 +78,21 @@ async function scenario({ answers = "\ny\n", extra = "", shift = 0, broken = fal
   const base = `http://127.0.0.1:${srv.address().port}`;
   const data = mkdtempSync(join(tmpdir(), "nb-"));
   if (prior.length) writeFileSync(join(data, "ai-blocked.json"), JSON.stringify(prior));
-  const p = spawn(process.execPath, [join(here, "block.mjs")], { env: { ...process.env, BLOCK_NAVER: base, BLOCK_SPACE: base, BLOCK_ADMIN: base, BLOCK_PORT: String(port), BLOCK_DATA: data, BLOCK_ARGS: "--headless=new" } });
+  const full = join(data, "full");
+  if (watch?.startFull) writeFileSync(full, "");
+  if (watch?.mem) writeFileSync(join(data, "watch.json"), JSON.stringify(watch.mem));
+  const p = spawn(process.execPath, [join(here, watch ? "watch.mjs" : "block.mjs")], { env: { ...process.env, BLOCK_BEAT: "1000", BLOCK_EVERY: watch?.every ?? "7200000", BLOCK_SILENT: "1", BLOCK_FULL: full, BLOCK_NAVER: base, BLOCK_SPACE: base, BLOCK_ADMIN: base, BLOCK_PORT: String(port), BLOCK_DATA: data, BLOCK_ARGS: "--headless=new" } });
   let out = "";
   p.stdout.on("data", (d) => (out += d));
   p.stderr.on("data", (d) => (out += d));
   p.stdin.write(answers);
-  const code = await new Promise((ok) => p.on("close", ok));
+  const done = new Promise((ok) => p.on("close", ok));
+  if (watch) {
+    const until = async (f) => { for (let i = 0; i < 240 && !f(); i++) await new Promise((ok) => setTimeout(ok, 250)); return f(); };
+    await watch.play({ st, until, full: (on) => (on ? writeFileSync(full, "") : rmSync(full)), last: () => st.beats.at(-1) }).catch((e) => { out += `\n점검 오류: ${e.message}`; });
+    p.kill();
+  }
+  const code = await done;
   // 이 점검이 띄운 숨은 웨일만 닫는다
   const ws = new WebSocket((await (await fetch(`http://127.0.0.1:${port}/json/version`)).json()).webSocketDebuggerUrl);
   await new Promise((ok) => (ws.onopen = ok));
@@ -109,6 +123,34 @@ const cases = [
   ["스클: 도중에 로그인이 풀려도 카카오로 다시 이어서 함", { logoutAt: 2, cells: [[S, "낮타임", ""]] }, (r) => r.code === 0 && r.clicks === 1 && r.adds.length === 1],
   ["스클: 카카오가 비밀번호를 물으면 안 누르고 사장님께 넘김", { kakao: "stuck", answers: "n\n", cells: [[S, "낮타임", ""]] }, (r) => untouched(r) && r.clicks === 1 && r.log.includes("로그인이 필요합니다: 스페이스클라우드")],
   ["네이버: 지난번 막고 기록 못 한 칸은 AI로 기록", { prior: [`${D}|밤타임`] }, (r) => r.code === 0 && r.marks.includes("네이버 밤타임 AI")],
+  ["저절로: 시간이 되면 막고, 다음엔 버튼을 눌러야 또 함", { cells: [NAVER[0]], watch: { play: async ({ st, until, last }) => {
+    st.first = await until(() => st.marks.length === 1 && last()?.state === "대기" && last().note.includes("1칸을 새로"));
+    const opens = st.beats.length;
+    await until(() => st.beats.length > opens + 3); // 2시간이 안 됐으니 가만히 있어야 한다
+    st.quiet = st.saves.length === 1 && !st.beats.slice(opens).some((b) => b.state === "작업 중");
+    st.request = "2027-01-05T03:00:00.000Z";
+    st.again = await until(() => last()?.handled === st.request && last().state === "대기" && last().note.includes("막을 칸이 없어요"));
+  } } }, (r) => r.first && r.quiet && r.again && same(r.saves, ["낮타임"])],
+  ["저절로: 전체 화면이면 미루고, 끝나면 바로 함", { cells: [NAVER[0]], watch: { every: "1000", play: async ({ st, until, full, last }) => {
+    const again = () => { st.marks.length = 0; st.낮타임 = "예약가능"; };
+    await until(() => last()?.state === "대기" && st.marks.length === 1);
+    full(true); await until(() => last().note.includes("미루고")); again(); // 1초마다 시간이 되는데도
+    const n = st.beats.length; await until(() => st.beats.length > n + 3);
+    st.held = !st.marks.length;
+    st.request = "2027-01-05T03:00:00.000Z"; // 버튼은 전체 화면이어도 바로
+    st.pressed = await until(() => st.marks.length === 1 && last().note.includes("미루고")); again();
+    full(false); st.resumed = await until(() => st.marks.length === 1);
+  } } }, (r) => r.held && r.pressed && r.resumed],
+  ["저절로: 네이버 경고로 멈추면 버튼을 누를 때까지 다시 안 함", { cells: [NAVER[0]], extra: "<p>자동입력 방지 문자를 입력하세요</p>", watch: { play: async ({ st, until, last }) => {
+    st.halted = await until(() => last()?.state === "멈춤");
+    const n = st.beats.length; await until(() => st.beats.length > n + 3);
+    st.still = !st.beats.slice(n).some((b) => b.state === "작업 중") && last().next === null;
+  } } }, (r) => r.halted && r.still && !r.saves.length && !r.marks.length],
+  ["저절로: 멈춘 상태는 다시 켜도 남아 있음", { cells: [NAVER[0]], watch: { mem: { last: 0, day: "", halted: "경고", handled: null, note: "경고" }, play: async ({ st, until }) => { await until(() => st.beats.length > 3); } } }, (r) => r.beats.length > 3 && r.beats.every((b) => b.state === "멈춤") && !r.saves.length],
+  ["저절로: 켤 때 전체 화면이면 웨일을 열지 않고, 끝나면 염", { cells: [NAVER[0]], watch: { startFull: true, play: async ({ st, until, full }) => {
+    await new Promise((ok) => setTimeout(ok, 4000)); st.closed = !st.beats.length; full(false);
+    st.opened = await until(() => st.marks.length === 1);
+  } } }, (r) => r.closed && r.opened],
 ].filter(([name]) => name.includes(only));
 // 한 번에 6개씩. 끝나는 대로 다음 것을 시작한다
 const res = [];

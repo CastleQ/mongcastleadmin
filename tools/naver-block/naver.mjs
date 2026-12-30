@@ -1,7 +1,7 @@
 // 네이버 스마트플레이스 예약현황: 날짜 × 상품 한 칸을 '예약불가'로 바꾼다.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ALREADY, CUSTOMER, DATA, label, NEW, openTab, Skip, Stop, wait } from "./whale.mjs";
+import { ALREADY, CUSTOMER, DATA, label, Later, NEW, openTab, Skip, Stop, wait } from "./whale.mjs";
 
 const ITEMS = { 낮타임: "7966502", 밤타임: "7966534", 하루종일: "7968289" }; // 네이버 상품 번호
 const BASE = process.env.BLOCK_NAVER ?? "https://partner.booking.naver.com";
@@ -33,7 +33,7 @@ export async function openNaver() {
   const guard = async () => {
     tab.check();
     const s = await tab.run(`return { host: location.host, text: document.body.innerText.slice(0, 20000) };`);
-    if (s.host === "nid.naver.com") throw new Stop("네이버 로그인이 풀렸습니다.");
+    if (s.host === "nid.naver.com") throw new Later("네이버 로그인이 풀렸습니다.");
     const w = s.text.match(/자동입력 ?방지|자동 입력 방지|캡차|본인 ?확인이 필요|보호조치|비정상적인 (접근|활동)|이용이 제한되었|서비스 이용이 제한/);
     if (w) throw new Stop(`네이버 경고로 보이는 글이 있습니다: ${w[0]}`);
   };

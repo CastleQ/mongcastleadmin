@@ -1,6 +1,7 @@
 // 공용: 기록·질문, 그리고 사장님이 직접 로그인한 전용 웨일에 붙어 화면을 읽고 누르는 도구.
 // 비밀번호는 다루지 않는다. 로그인 정보·기록은 저장소(공개) 밖 폴더에만 둔다.
 import { spawn } from "node:child_process";
+import { createServer } from "node:net";
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -32,6 +33,8 @@ export const ask = async (q) => {
 };
 /** 전부 멈춰야 하는 일 */
 export class Stop extends Error {}
+/** 멈추되, 사장님이 로그인하거나 다음 차례가 되면 다시 해 봐도 되는 일 (로그인 풀림·창 닫힘) */
+export class Later extends Stop {}
 /** 이 칸만 건너뛰는 일 (아무것도 저장하지 않은 상태) */
 export class Skip extends Error {}
 
@@ -44,13 +47,18 @@ const IN_PAGE = `
 
 // ---- 전용 웨일에 붙기 (브라우저 원격 조종 규약을 직접 사용, 추가 설치 없음) ----
 const api = async (path, method = "GET") => (await fetch(`http://127.0.0.1:${PORT}/json${path}`, { method })).json();
-const alive = () => api("/version").then(() => true, () => false);
+export const alive = () => api("/version").then(() => true, () => false);
+/** 두 프로그램이 한꺼번에 누르지 않게 한 번에 하나만 돈다 */
+export const onlyOne = () => new Promise((ok) => {
+  const s = createServer().once("error", () => ok(false)).listen(PORT + 1000, "127.0.0.1", () => { s.unref(); ok(true); });
+});
 export async function startBrowser() {
-  if (await alive()) return;
+  if (await alive()) return false;
   if (!existsSync(BROWSER)) throw new Stop(`웨일을 찾지 못했습니다: ${BROWSER}`);
   spawn(BROWSER, [`--remote-debugging-port=${PORT}`, `--user-data-dir=${join(DATA, "whale")}`, "--no-first-run", "--no-default-browser-check", ...EXTRA, "about:blank"], { detached: true, stdio: "ignore" }).unref();
   for (let i = 0; i < 40 && !(await alive()); i++) await wait(500);
-  if (!(await alive())) throw new Stop("전용 웨일을 열지 못했습니다.");
+  if (!(await alive())) throw new Later("전용 웨일을 열지 못했습니다.");
+  return true;
 }
 
 let shots = 0;
@@ -64,13 +72,15 @@ export async function openTab(helpers = "") {
   const loading = new Set();
   let quietSince = Date.now();
   const tab = { dialog: "", armed: false };
-  const send = (method, params = {}) => new Promise((ok, no) => {
+  const send = (method, params = {}, ms = 20000) => new Promise((ok, no) => {
+    if (ws.readyState !== WebSocket.OPEN) { no(new Later("전용 웨일 창이 닫혔습니다.")); return; }
     const n = ++id;
-    const timer = setTimeout(() => { pending.delete(n); no(new Stop(`웨일이 응답하지 않습니다 (${method}). 창을 닫으셨다면 다시 실행해 주세요.`)); }, 20000);
+    const timer = setTimeout(() => { pending.delete(n); no(new Later(`웨일이 응답하지 않습니다 (${method}). 창을 닫으셨다면 다시 실행해 주세요.`)); }, ms);
     pending.set(n, (m) => { clearTimeout(timer); if (m.error) no(new Error(m.error.message)); else ok(m.result); });
     ws.send(JSON.stringify({ id: n, method, params }));
   });
-  ws.onclose = () => { tab.dialog ||= "웨일 창이 닫혔습니다"; };
+  tab.isOpen = () => ws.readyState === WebSocket.OPEN;
+  tab.close = () => send("Page.close", {}, 3000).catch(() => {});
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.id) { pending.get(m.id)?.(m); pending.delete(m.id); return; }
@@ -85,7 +95,14 @@ export async function openTab(helpers = "") {
   };
   await send("Page.enable");
   await send("Network.enable");
+  // 최소화했거나 뒤에 가려진 탭도 보이는 것처럼 그리게 한다 (admin은 가려진 탭에선 내용을 그리지 않는다 — 2026-12-30)
+  await send("Emulation.setFocusEmulationEnabled", { enabled: true });
+  // 주의: front()와 새 탭 열기는 최소화된 창을 다시 튀어나오게 한다 → 저절로 도는 실행에선 쓰지 않거나 다시 최소화한다
   tab.front = () => send("Page.bringToFront");
+  tab.minimize = async () => {
+    const { windowId } = await send("Browser.getWindowForTarget");
+    await send("Browser.setWindowBounds", { windowId, bounds: { windowState: "minimized" } });
+  };
   tab.run = async (body) => {
     const r = await send("Runtime.evaluate", { expression: `(async()=>{${IN_PAGE}${helpers}${body}})()`, awaitPromise: true, returnByValue: true, userGesture: true });
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
@@ -114,8 +131,10 @@ export async function openTab(helpers = "") {
   tab.record = async (name, html = false) => {
     const f = join(LOGS, `${String(++shots).padStart(2, "0")}-${name}`);
     try {
-      writeFileSync(`${f}.png`, Buffer.from((await send("Page.captureScreenshot", { format: "png" })).data, "base64"));
-      if (html) writeFileSync(`${f}.html`, await tab.run(`return location.href + "\\n" + document.body.outerHTML;`));
+      // 최소화된 창은 사진이 안 찍힌다 → 3초만 기다리고 글자 기록으로 넘어간다
+      const png = await send("Page.captureScreenshot", { format: "png" }, 3000).catch(() => null);
+      if (png) writeFileSync(`${f}.png`, Buffer.from(png.data, "base64"));
+      if (html || !png) writeFileSync(`${f}.html`, await tab.run(`return location.href + "\\n" + document.body.outerHTML;`));
     } catch (e) { say(`(화면 기록 실패: ${e.message})`); }
   };
   return tab;

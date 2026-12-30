@@ -8,12 +8,15 @@ import {
   blockHours, blockKey, platformBlocks, PLATFORM_PRODUCTS,
   type Block, type BlockRecord, type BookingRow, type Platform,
 } from "@/lib/platform-blocks";
+import { isOnline, isPending, parseStatus, REQUEST_KEY, STATUS_KEY } from "@/lib/block-run";
 import { markBlock, unmarkBlock } from "./actions";
+import { RunPanel } from "./run-panel";
 
 type Row = BookingRow & { customer_name: string | null };
 
 const DOW = ["일", "월", "화", "수", "목", "금", "토"];
 const dayLabel = (d: string) => `${+d.slice(5, 7)}/${+d.slice(8, 10)}(${DOW[new Date(d + "T00:00:00Z").getUTCDay()]})`;
+const clock = (iso: string) => new Date(iso).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" });
 const small = "rounded border px-1.5 py-0.5 text-xs hover:bg-zinc-50";
 
 /**
@@ -30,10 +33,21 @@ export default async function CalendarMatchPage() {
     supabase.from("ledger").select(cols)
       .eq("kind", "매출").eq("category", "대여").eq("cancelled", false)
       .gte("date", addDays(today, -1)).order("date");
-  const [withTime, rec] = await Promise.all([
+  const [withTime, rec, run] = await Promise.all([
     load(`${COLS},start_time,end_time`),
     supabase.from("platform_blocks").select("id,date,platform,product,hours,blocked_by").gte("date", today).order("date"),
+    supabase.from("settings").select("key,value").in("key", [REQUEST_KEY, STATUS_KEY]),
   ]);
+  const runValue = (key: string) => run.data?.find((r) => r.key === key)?.value as { at?: string } | undefined;
+  const now = new Date();
+  const status = parseStatus(runValue(STATUS_KEY), now.toISOString());
+  const pending = isPending(runValue(REQUEST_KEY)?.at ?? null, status);
+  const online = isOnline(status, now.getTime());
+  const working = online && status?.state === "작업 중";
+  const message = !status ? "PC 프로그램이 아직 등록되지 않았어요."
+    : !online ? `PC 프로그램이 꺼져 있어요 (마지막 신호 ${clock(status.at)}). ${pending ? "PC를 켜면 바로 시작해요." : "지금 눌러 두면 PC를 켰을 때 시작해요."}`
+    : pending && !working ? "요청했어요. 1분 안에 시작해요."
+    : `${status.state === "대기" ? "" : `${status.state}: `}${status.note}${status.state !== "작업 중" && status.next ? ` · 다음 자동 확인 ${clock(status.next)}` : ""}`;
   const { data, error } = isMissingColumn(withTime.error) ? await load(COLS) : withTime;
   const tableReady = !isMissingTable(rec.error);
   const records = (rec.data ?? []) as BlockRecord[];
@@ -62,6 +76,7 @@ export default async function CalendarMatchPage() {
           기록 버튼을 쓰려면 <code>supabase/platform-blocks.sql</code> 을 Supabase SQL Editor 에서 한 번 실행해 주세요. 실행 전에도 계산은 그대로 보여요.
         </p>
       )}
+      <RunPanel busy={online && (pending || working)} tone={online && (status?.state === "대기" || working) ? "ok" : "warn"} message={message} />
       <p className="mb-4 text-sm">아직 안 막은 칸 <b>{todo}</b>개 · 날짜 {days.size}일</p>
 
       {days.size === 0 && <p className="py-10 text-center text-zinc-500">오늘 이후 예약이 없어요.</p>}

@@ -2,7 +2,17 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { REQUEST_KEY } from "@/lib/block-run";
 import { BLOCKERS, PLATFORM_PRODUCTS, type Platform, type Product } from "@/lib/platform-blocks";
+
+/** [지금 맞추기] — PC 프로그램이 1분 안에 보고 시작하도록 누른 시각만 남긴다 */
+export async function requestRun() {
+  const now = new Date().toISOString();
+  const supabase = await createClient();
+  const { error } = await supabase.from("settings").upsert({ key: REQUEST_KEY, value: { at: now }, updated_at: now });
+  if (error) throw new Error(error.message);
+  revalidatePath("/calendar-match");
+}
 
 /** '막았음' 기록 (supabase/platform-blocks.sql). 같은 칸을 두 번 눌러도 한 줄만 남는다 */
 export async function markBlock(f: FormData) {

@@ -1,5 +1,5 @@
 // 스페이스클라우드 호스트센터 캘린더: 상품·날짜·시간에 '외부예약'을 추가해 막는다 (예약자명 'AI막기').
-import { ALREADY, CUSTOMER, label, NEW, openTab, PAST, say, Skip, Stop } from "./whale.mjs";
+import { ALREADY, CUSTOMER, label, Later, NEW, openTab, PAST, say, Skip, Stop } from "./whale.mjs";
 
 const PRODUCTS = { 시간당: "138473", 하루종일: "138470", 밤타임: "138457", 낮타임: "138265" };
 /** 그날 안에서 이만큼 차 있으면 못 파는 칸. 하루종일의 다음날 0~9시는 시간당 칸이 따로 막는다 */
@@ -53,7 +53,7 @@ export async function openSpace() {
 
   /** 그날 칸에 적힌 줄들. 달력을 새로 열어 읽는다 */
   const read = async (c) => {
-    if (!(await openCalendar(c.product))) throw new Stop("스페이스클라우드 캘린더를 열지 못했습니다. 로그인이 풀렸을 수 있습니다.");
+    if (!(await openCalendar(c.product))) throw new Later("스페이스클라우드 캘린더를 열지 못했습니다. 로그인이 풀렸을 수 있습니다.");
     if (!(await tab.quiet())) throw new Skip("달력 자료를 다 받지 못함");
     for (let i = 0; i < 24; i++) {
       const at = await tab.run(`return month(next()?.parentElement);`);
@@ -100,7 +100,7 @@ export async function openSpace() {
     name: "스페이스클라우드",
     tab,
     knows: (c) => !!PRODUCTS[c.product],
-    open: () => openCalendar("낮타임"),
+    open: () => { kakao = 0; return openCalendar("낮타임"); },
     /** 한 칸 처리 → { state, by } */
     handle: async (c) => {
       let need = SPAN[c.product] ? [SPAN[c.product]] : [...c.hours.matchAll(/([\d:]+)~([\d:]+)/g)].map((m) => [m[1], m[2]]);
