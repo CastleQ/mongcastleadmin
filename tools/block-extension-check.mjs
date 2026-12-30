@@ -92,15 +92,18 @@ async function scenario({ cells = [], naver = {}, shift = 0, extra = "", save = 
     await fetch(`http://127.0.0.1:${port}/json/close/${t.id}`);
     return { text, after, advice };
   };
+  const care = () => ev("getComputedStyle(document.getElementById('care')).display !== 'none'");
+  const during = !auto && !adminOut && await until(async (s) => s.busy && await care(), 20);
   const badge = () => ev("chrome.action.getBadgeText({})");
   const ended = await until((s) => !s.busy && (s.mem?.last || adminOut && s.mem?.note));
   if (play) st.played = await play({ st, until, state, ev, routine, failPage, badge, press: () => ev("document.getElementById('go').click()") });
   const { mem } = await state();
+  const careAfter = await care();
   const every = await ev("document.getElementById('next').textContent");
   const tabs = (await api("/list")).filter((t) => t.type === "page" && !t.url.startsWith("chrome-extension://") && t.url !== "about:blank").map((t) => t.url);
   await (await link((await api("/version")).webSocketDebuggerUrl))("Browser.close");
   srv.closeAllConnections(); srv.close();
-  return { ...st, tabs, every, ended, mem, codes: Object.values(mem.fails).map((x) => `${x.code}${x.n > 1 ? x.n : ""}`).sort().join(" "), text: mem.note };
+  return { ...st, care: [during, careAfter], tabs, every, ended, mem, codes: Object.values(mem.fails).map((x) => `${x.code}${x.n > 1 ? x.n : ""}`).sort().join(" "), text: mem.note };
 }
 
 const pick = process.argv[2] ?? "";
@@ -122,7 +125,7 @@ assert.ok(nextAt(0, "720") <= Date.now());
 assert.deepEqual([reason("slow", 2).pick, reason("slow", 3).pick, reason("login", 9).pick, reason("모름").pick], ["next", "manual", "next", "next"]);
 assert.deepEqual(["Tabs cannot be edited right now (user may be dragging a tab).", "Frame with ID 0 is showing error page", "No tab with id: 3.", "x"].map(known), ["drag", "slow", "tab", undefined]);
 const cases = [
-  ["네이버: 빈 칸은 막고, 손으로 막은 칸은 기록만, 손님 예약 칸은 알림", { cells: [[N, "낮타임"], [N, "밤타임"], [N, "하루종일"]], naver: { 밤타임: ["예약불가", 0], 하루종일: ["예약가능", 1] } }, (r) => same(r.log, ["낮타임 예약불가"]) && same(r.marks, ["네이버 낮타임 AI", "네이버 밤타임 사장님"]) && r.text.includes("1칸을 새로") && r.codes === "customer"],
+  ["네이버: 빈 칸은 막고, 손으로 막은 칸은 기록만, 손님 예약 칸은 알림", { cells: [[N, "낮타임"], [N, "밤타임"], [N, "하루종일"]], naver: { 밤타임: ["예약불가", 0], 하루종일: ["예약가능", 1] } }, (r) => same(r.care, [true, false]) && same(r.log, ["낮타임 예약불가"]) && same(r.marks, ["네이버 낮타임 AI", "네이버 밤타임 사장님"]) && /^\d+\/\d+ \d\d:\d\d에 네이버에서 1건, 스페이스클라우드에서 0건\n1건은 막지 못했어요\.$/.test(r.text) && r.codes === "customer"],
   ["네이버: '예약으로 참'인데 비어 있으면 막고 기록은 안 함", { cells: [[N, "낮타임", "", true], [N, "밤타임", "", true]], naver: { 밤타임: ["예약가능", 1] } }, (r) => same(r.log, ["낮타임 예약불가"]) && !r.marks.length && !r.codes && r.mem.checked.keys.length === 2],
   ["네이버: 날짜가 다르면 안 누르고, 3칸 연속이면 멈춤", { cells: [[N, "낮타임"], [N, "밤타임"], [N, "하루종일"]], shift: 1 }, (r) => still(r) && r.codes === "changed changed changed many"],
   ["네이버: 경고가 보이면 답할 때까지 다시 안 가고, [다음 루틴에 하기]를 누르면 다시 함", { cells: [[N, "낮타임"]], extra: "<p>자동입력 방지 문자를 입력하세요</p>", play: async ({ st, routine, failPage, badge }) => { const v = st.visits, red = await badge(); await routine(); const quiet = st.visits === v; const { advice } = await failPage("다음 루틴에 하기"); const clear = await badge(); await routine(); return red === "!" && quiet && clear === "" && advice === "지금 수동으로 막기" && st.visits > v; } }, (r) => still(r) && r.played && r.codes === "warn2" && r.beats.some((b) => b.state === "멈춤")],
@@ -132,7 +135,7 @@ const cases = [
   ["실패 창: [무시하기]는 그날 다시 안 보고, 다음 날 손님 예약이 빠졌으면 막음", { cells: [[N, "낮타임"]], naver: { 낮타임: ["예약가능", 1] }, play: async ({ st, ev, state, routine, failPage, badge }) => {
     const nextDay = () => ev("(async () => { const { mem } = await chrome.storage.local.get('mem'); mem.checked.day = ''; await chrome.storage.local.set({ mem }); })()");
     await failPage("무시하기"); const v = st.visits, clear = await badge() === ""; await routine(); const quiet = st.visits === v;
-    await nextDay(); await routine(); const still = st.visits > v && !st.log.length && await badge() === "" && (await state()).mem.note.includes("새로 막은 칸은 없어요");
+    await nextDay(); await routine(); const still = st.visits > v && !st.log.length && await badge() === "" && (await state()).mem.note.includes("네이버에서 0건, 스페이스클라우드에서 0건\n예약 막기가 성공적으로 끝났어요.");
     st.naver.낮타임 = ["예약가능", 0]; await nextDay(); await routine(); return clear && quiet && still; } }, (r) => r.played && same(r.log, ["낮타임 예약불가"]) && same(r.marks, ["네이버 낮타임 AI"]) && !r.codes],
   ["실패 창: [알아서 하기]는 고르지 않은 것을 모두 추천대로", { cells: [[N, "낮타임"], [S, "시간당", "18:30~21시"]], naver: { 낮타임: ["예약가능", 1] }, play: async ({ state, failPage, badge }) => { const { after } = await failPage("알아서 하기"); const f = Object.values((await state()).mem.fails); return after.includes("막았어요") && await badge() === "" && same(f.map((x) => `${x.code} ${x.choice}`).sort(), ["customer skip", "half manual"]); } }, (r) => r.played && !r.log.length && !r.marks.length && r.tabs[0].includes("spacecloud"), 1],
   ["탭: 끄는 동안엔 기다렸다가 이어서 막고, 일하던 탭도 닫음", { cells: [[N, "낮타임"], [N, "밤타임"], [S, "낮타임"]], worker: drag(4) }, (r) => r.log.length === 3 && r.marks.length === 3 && !r.codes],

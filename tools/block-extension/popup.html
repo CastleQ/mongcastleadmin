@@ -4,30 +4,34 @@
 <title>몽캐슬 달력 맞추기</title>
 <link rel="stylesheet" href="style.css">
 <style>
+  html { scrollbar-width: none; } /* 창이 늘어나는 순간 막대가 비치지 않게 */
   body { width: 350px; }
   .top, .every, .cell { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
   .top a { color: inherit; font-size: 12px; }
-  #note { margin-top: 4px; }
+  #note { margin-top: 4px; white-space: pre-line; }
   .do { padding: 12px 16px; border-bottom: 1px solid var(--line); }
   .do button { padding-inline: 6px; white-space: nowrap; }
-  #out { max-height: 280px; overflow: auto; }
+  #care { padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  #care ul { margin: 2px 0 0; padding-left: 16px; }
+  #out { max-height: 210px; overflow: auto; }
   .cell b { font-weight: 600; }
   .ok, .no { white-space: nowrap; }
   .no { font-weight: 700; }
-  footer { position: relative; padding: 10px 16px 12px; }
-  /* 2초 보이고 1초에 걸쳐 사라진다 */
-  #toast:not(:empty) { position: absolute; left: 16px; right: 16px; bottom: calc(100% + 6px); padding: 8px 12px; border-radius: 4px; background: var(--ink); color: var(--bg); font-size: 13px; pointer-events: none; animation: gone 1s linear 2s forwards; }
-  @keyframes gone { to { opacity: 0; visibility: hidden; } }
+  footer { padding: 10px 16px 12px; }
+  /* 2초 보이고 1초에 걸쳐 사라진다. 창 밖에는 그릴 수 없어서, 맨 아래에 놓아 그동안만 창이 아래로 늘어나게 한다 */
+  #toast:not(:empty) { padding: 6px 0; white-space: nowrap; letter-spacing: -.03em; background: var(--ink); color: var(--bg); font-size: 9.1px; text-align: center; animation: gone 1s linear 2s forwards; }
+  @keyframes gone { to { opacity: 0; } }
   .every { align-items: center; white-space: nowrap; }
   select { padding: 3px 6px; font-size: 13px; }
 </style>
 <header class="band"><div class="top"><h1>달력 맞추기</h1><a href="https://mongcastleadmin.vercel.app/reservations" target="_blank">admin에서 보기</a></div><p id="note" aria-live="polite"></p></header>
 <div class="row do"><button id="fails" hidden></button><button id="go" class="accent">예약 막기</button></div>
+<div id="care" class="sub" hidden><b>막는 동안에는 하지 말아 주세요</b><ul><li>웨일이나 PC 끄기, 절전으로 두기</li><li>새로 열린 작업 탭 닫기, 그 안을 누르기, 탭 끌기</li><li>admin·네이버·스페이스클라우드 로그아웃</li><li>네이버·스페이스클라우드에서 직접 예약 막기</li></ul></div>
 <div id="out"></div>
 <footer>
-  <div id="toast" role="status"></div>
   <div class="every"><label for="every">자동으로 막기</label><select id="every"></select></div>
   <p id="next" class="sub"></p>
 </footer>
+<div id="toast" role="status"></div>
 <script type="module" src="popup.js"></script>
 </html>
