@@ -85,7 +85,11 @@ export function platformBlocks(rows: BookingRow[], fromDate: string): Block[] {
   for (const r of rows) {
     const [a, b] = bookingSpan(r);
     const source = CHANNEL_PLATFORM[r.channel ?? ""];
-    const own = PACKAGE_PRODUCT[packageKind(r.package)];
+    let own = PACKAGE_PRODUCT[packageKind(r.package)];
+    // 네이버엔 시간당 상품이 없다 → '기타'로 적힌 네이버 예약은 그 시간을 품는 상품으로 들어온 것 (2027-01-03 18~21시 = 밤타임)
+    if (source === "네이버" && own === "시간당") {
+      own = PLATFORM_PRODUCTS.네이버.find((p) => p !== "시간당" && PRODUCT_HOURS[p][0] <= a && b <= PRODUCT_HOURS[p][1]) ?? own;
+    }
     for (const platform of Object.keys(PLATFORM_PRODUCTS) as Platform[]) {
       const filledBy = (p: Product) => platform === source && p === own;
       // 고정 상품: 전날·그날 상품 중 예약 시간과 겹치는 것 (전날 하루종일은 그날 9시까지)
