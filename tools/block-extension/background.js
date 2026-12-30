@@ -65,7 +65,7 @@ async function match(pressed) {
   const skip = (k) => { const p = !pressed && m.fails[k] && plan(m.fails[k]); return p === "manual" || p === "skip" && m.checked.keys.includes(k); };
   const list = cells.filter((c) => !(c.filled && m.checked.keys.includes(keyOf(c))) && !skip(keyOf(c)) && !skip(c.platform)).sort((a, b) => a.platform.localeCompare(b.platform));
   const rows = [], fresh = [], missed = {}, stopped = new Set();
-  let made = 0;
+  const made = Object.fromEntries(Object.keys(SITES).map((p) => [p, 0]));
   const show = (platform, c, ok, state) => rows.push({ key: c ? keyOf(c) : platform, date: c?.date ?? "", name: c ? `${c.product} ${c.hours}`.trim() : "모든 칸", platform, ok, state });
   const failed = async (platform, cell, code, detail) => {
     const k = cell ? keyOf(cell) : platform;
@@ -84,7 +84,7 @@ async function match(pressed) {
     try {
       const r = await SITES[c.platform].handle(c);
       if (!c.filled && r.state === CUSTOMER) throw new Fail("customer");
-      if (r.state === NEW) made++;
+      if (r.state === NEW) made[c.platform]++;
       if (!c.filled && r.state !== PAST) await mark(c, r.by).catch((e) => { throw e instanceof AdminLogin ? e : new Fail("record", e.message); });
       missed[c.platform] = 0;
       await update((x) => { delete x.fails[keyOf(c)]; delete x.fails[c.platform]; if (c.filled) x.checked.keys.push(keyOf(c)); });
@@ -103,7 +103,7 @@ async function match(pressed) {
   }
   m = await load();
   const left = Object.values(m.fails).filter((f) => f.choice !== "skip").length;
-  return { rows, note: [made ? `${made}칸을 새로 막았어요` : Object.keys(m.fails).length ? "새로 막은 칸은 없어요" : "막을 칸이 없어요", left && `${left}건은 막지 못했어요`].filter(Boolean).join(", ") };
+  return { rows, note: `${Object.entries(made).map(([p, n]) => `${p}에서 ${n}건`).join(", ")}\n${left ? `${left}건은 막지 못했어요.` : "예약 막기가 성공적으로 끝났어요."}` };
 }
 
 let running = false;
@@ -135,10 +135,10 @@ async function tick(pressed) {
     if (!pressed && !asked && (next === null || Date.now() < next)) return;
     await busy("막을 칸을 확인하고 있어요.");
     await beat("막을 칸을 확인하고 있어요.").catch(() => {});
-    const time = () => new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+    const time = () => { const d = new Date(); return `${d.getMonth() + 1}/${d.getDate()} ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`; };
     try {
       const { rows, note } = await match(pressed || asked);
-      await update((x) => { x.rows = rows; x.note = `${time()}에 확인했어요. ${note}.`; });
+      await update((x) => { x.rows = rows; x.note = `${time()}에 ${note}`; });
     } catch (e) {
       if (e instanceof AdminLogin) return askLogin(e); // 로그인하면 바로 이어서 한다
       await update((x) => { x.note = `${time()} 끝까지 하지 못했어요 (${e.message}).`; });

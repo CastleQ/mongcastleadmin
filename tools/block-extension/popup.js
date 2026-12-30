@@ -9,6 +9,7 @@ const draw = async () => {
   const every = await getEvery(), next = nextAt(mem.last, every), list = Object.values(mem.fails ?? {}), fails = list.length;
   $("go").disabled = !!busy;
   $("go").textContent = busy ? "막는 중…" : "예약 막기";
+  $("care").hidden = !busy;
   $("note").textContent = busy || mem.note || "아직 확인하지 않았어요.";
   $("fails").hidden = !fails;
   $("fails").textContent = `⚠️ 못 막은 ${fails}건 보기`;
@@ -29,5 +30,6 @@ $("every").onchange = async () => {
   void toast.offsetWidth; // 연달아 바꿔도 처음부터 다시 보이게
   if (every !== "manual") toast.textContent = "💡 이 시각에 PC와 브라우저가 켜져 있고, admin·플랫폼에 로그인되어 있어야 해요.";
 };
+$("toast").onanimationend = () => { $("toast").textContent = ""; };
 $("go").onclick = () => chrome.runtime.sendMessage({ type: "run" });
 $("fails").onclick = async () => { await chrome.runtime.sendMessage({ type: "fails" }); window.close(); };
