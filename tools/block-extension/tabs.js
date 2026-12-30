@@ -1,16 +1,26 @@
 // 뒤에 탭을 하나 열어 일하고, 끝나면 닫는다. 상시로 켜 두는 탭은 없다.
-import { Fail } from "./reasons.js";
+import { Fail, known } from "./reasons.js";
 
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const WARN = "자동입력 ?방지|자동 입력 방지|캡차|본인 ?확인이 필요|보호조치|비정상적인 (접근|활동)|이용이 제한되었|서비스 이용이 제한";
 
-/** 탭 하나를 뒤에 열고 다 뜰 때까지 기다린다 */
+/** 사장님이 탭을 끄는 동안 웨일은 탭 열기·닫기를 거절한다 → 놓을 때까지 최대 1분 기다렸다 한다 */
+async function calm(work) {
+  for (let i = 0; ; i++) {
+    try { return await work(); } catch (e) {
+      if (known(e.message) !== "drag") throw e;
+      if (i >= 120) throw new Fail("drag");
+      await wait(500);
+    }
+  }
+}
+/** 탭 하나를 뒤에 연다 */
 export async function open(url) {
-  const { id } = await chrome.tabs.create({ url, active: false });
+  const { id } = await calm(() => chrome.tabs.create({ url, active: false }));
   await chrome.storage.session.set({ workTab: id }); // 도중에 끊기면 다음 시작 때 닫는다
   return id;
 }
-export const close = (id) => chrome.tabs.remove(id).catch(() => {});
+export const close = (id) => calm(() => chrome.tabs.remove(id)).catch(() => {});
 export async function loaded(id) {
   for (let i = 0; i < 40 && (await chrome.tabs.get(id)).status !== "complete"; i++) await wait(500);
   await wait(1500); // 로그인 화면으로 넘어가는 시간
@@ -43,7 +53,7 @@ export async function withTab(url, work) {
   } catch (e) {
     if (saving && !["warn", "dialog"].includes(e.code)) throw new Fail("unsure", e.message);
     if (e instanceof Fail) throw e;
-    throw new Fail(/error page/.test(e.message) ? "slow" : /No tab|No frame|closed|removed/.test(e.message) ? "tab" : "unknown", e.message);
+    throw new Fail(known(e.message) ?? "unknown", e.message);
   } finally {
     await close(id);
   }

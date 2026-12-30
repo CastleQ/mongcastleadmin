@@ -3,6 +3,7 @@
 const REASONS = {
   slow: { cause: "인터넷이 느리거나 화면이 늦게 떴습니다.", pick: "next", why: "잠깐의 문제라 다시 하면 대부분 됩니다." },
   tab: { cause: "작업하던 탭이 도중에 닫혔습니다.", pick: "next", why: "탭만 닫히지 않으면 다시 할 수 있습니다." },
+  drag: { cause: "웨일에서 탭을 끌고 있어 새 탭을 열지 못했습니다.", pick: "next", why: "탭을 놓고 [예약 막기]를 누르면 바로 다시 막습니다. 그냥 두시면 다음 루틴에 저절로 합니다.", whole: true },
   unsure: { cause: "저장을 눌렀지만 막혔는지 확인하지 못했습니다.", pick: "next", why: "다시 읽으면 막혔는지 알 수 있고, 두 번 막지는 않습니다." },
   record: { cause: "막기는 됐지만 admin에 기록하지 못했습니다.", pick: "next", why: "다음에 기록만 다시 하면 됩니다." },
   unknown: { cause: "원인을 알 수 없습니다.", pick: "next", why: "한 번은 다시 해 볼 만합니다." },
@@ -21,6 +22,8 @@ export const reason = (code, n = 1) => {
   const r = REASONS[code] ?? REASONS.unknown;
   return n >= 3 && r.pick === "next" && code !== "login" ? { ...r, pick: "manual", why: `같은 이유로 ${n}번 연속 실패해 다시 해도 어려워 보입니다.` } : r;
 };
+/** 웨일이 영어로 알려 준 오류 → 이유. 모르는 오류면 undefined */
+export const known = (message) => [["drag", /cannot be edited right now/], ["slow", /error page|Failed to fetch|ERR_/], ["tab", /No tab|No frame|closed|removed/]].find(([, x]) => x.test(message))?.[0];
 /** 막기 실패. detail = 화면에 덧붙일 자세한 말 */
 export class Fail extends Error {
   constructor(code, detail = "") { super(detail || reason(code).cause); this.code = code; this.detail = detail; }

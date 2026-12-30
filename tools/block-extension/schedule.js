@@ -1,6 +1,6 @@
 // 자동으로 막는 간격
 export const EVERY = { 10: "10분마다", 30: "30분마다", 60: "1시간마다", 120: "2시간마다", 300: "5시간마다", 720: "12시간마다", midnight: "자정마다", manual: "수동으로 하기" };
-export const getEvery = async () => { const { every } = await chrome.storage.local.get("every"); return EVERY[every] ? String(every) : "120"; };
+export const getEvery = async () => { const { every } = await chrome.storage.local.get("every"); return EVERY[every] ? String(every) : "midnight"; };
 /** 마지막 확인 뒤 다음 자동 확인 시각(ms). 수동이면 null. 한 번도 안 했으면 지금 */
 export const nextAt = (last, every) => {
   if (every === "manual") return null;
