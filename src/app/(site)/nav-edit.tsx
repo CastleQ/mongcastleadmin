@@ -1,24 +1,23 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
-import type { NavItem, NavLists } from "./nav-items";
+import type { NavItem } from "./nav-items";
 
-const ETC = "기타"; // 두 묶음의 경계. 메뉴가 이 줄을 넘어가면 묶음이 바뀐다
+/** 관리자·기타 묶음의 경계. 메뉴가 이 줄을 넘어가면 묶음이 바뀐다 */
+export const ETC = "기타";
+export type NavRow = NavItem | typeof ETC;
 
-/** 메뉴 순서 편집: 관리자·기타를 한 줄로 늘어놓고 끌어서 옮긴다. 놓을 때마다 onChange (= 바로 저장) */
-export function NavEdit({ lists, onChange }: { lists: NavLists; onChange: (next: NavLists) => void }) {
-  const [rows, setRows] = useState<(NavItem | typeof ETC)[]>([...lists.admin, ETC, ...lists.etc]);
+/** 메뉴 순서 편집: 한 줄로 늘어놓고 끌어서 옮긴다. 놓을 때마다 onChange (= 바로 저장) */
+export function NavEdit({ start, onChange }: { start: NavRow[]; onChange: (next: NavRow[]) => void }) {
+  const [rows, setRows] = useState(start);
   const [drag, setDrag] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const grab = useRef({ y: 0, offset: 0 }); // 지금 포인터 높이, 잡은 곳(메뉴 위끝에서)
   const now = useRef(rows);
-  useLayoutEffect(() => { now.current = rows; });
+  const latest = useRef(onChange);
+  useLayoutEffect(() => { now.current = rows; latest.current = onChange; });
 
-  const key = (r: NavItem | typeof ETC) => (r === ETC ? ETC : r.href);
-  const save = (list: typeof rows) => {
-    const cut = list.indexOf(ETC);
-    onChange({ admin: list.slice(0, cut) as NavItem[], etc: list.slice(cut + 1) as NavItem[] });
-  };
+  const key = (r: NavRow) => (r === ETC ? ETC : r.href);
   const nodes = () => [...(box.current?.children ?? [])] as HTMLElement[];
 
   /** 잡은 메뉴를 포인터 자리에 띄운다 (자리가 바뀐 뒤에도 손끝을 그대로 따라오게) */
@@ -50,7 +49,7 @@ export function NavEdit({ lists, onChange }: { lists: NavLists; onChange: (next:
       const el = nodes().find((e) => e.dataset.key === drag);
       if (el) el.style.transform = "";
       setDrag(null);
-      if (now.current !== before) save(now.current);
+      if (now.current !== before) latest.current(now.current);
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", end);
@@ -77,7 +76,7 @@ export function NavEdit({ lists, onChange }: { lists: NavLists; onChange: (next:
     const next = [...rows];
     [next[i], next[to]] = [next[to], next[i]];
     setRows(next);
-    save(next);
+    onChange(next);
   };
 
   return (
