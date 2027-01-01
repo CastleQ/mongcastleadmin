@@ -1,5 +1,4 @@
-import { addDays } from "./calendar-push.ts";
-import { packageKind } from "./calendar.ts";
+import { addDays, packageKind } from "./calendar.ts";
 import { hhmm, isTime, packageTime } from "./hours.ts";
 
 /**
@@ -37,14 +36,8 @@ export const blockKey = (b: { date: string; platform: string; product: string; h
   `${b.date}|${b.platform}|${b.product}|${b.hours}`;
 export const blockHours = (b: Block) => (b.hours ? hoursLabel(b.hours) : "");
 
-export type BookingRow = {
-  id: number;
-  date: string;
-  package: string | null;
-  channel: string | null;
-  start_time?: string | null;
-  end_time?: string | null;
-};
+export type BookingTime = { date: string; package: string | null; start_time?: string | null; end_time?: string | null };
+export type BookingRow = BookingTime & { id: number; channel: string | null };
 
 export type Block = {
   date: string;
@@ -61,11 +54,19 @@ const DAY = 24;
 const hour = (t: string) => +t.slice(0, 2) + +t.slice(3, 5) / 60;
 
 /** 예약이 차지하는 시간 [시작, 끝] — 그날 0시 기준 시. 시각이 없으면 패키지 기본 시간, 모르면 하루종일 */
-export function bookingSpan(r: BookingRow): [number, number] {
+export function bookingSpan(r: BookingTime): [number, number] {
   const s = hhmm(r.start_time), e = hhmm(r.end_time);
   const t = isTime(s) && isTime(e) ? { start: s, end: e } : packageTime(r.package) ?? { start: "10:00", end: "09:00" };
   const a = hour(t.start), b = hour(t.end);
   return [a, b <= a ? b + DAY : b];
+}
+
+/** 이 예약이 date 의 그 상품 시간과 겹치나. 예약현황과 달력 맞추기가 함께 쓴다 */
+export function overlaps(r: BookingTime, date: string, product: Exclude<Product, "시간당">): boolean {
+  const [a, b] = bookingSpan(r);
+  const [ps, pe] = PRODUCT_HOURS[product];
+  const shift = (Date.parse(date) - Date.parse(r.date)) / 3_600_000; // 날짜 차이(시)
+  return shift + ps < b && a < shift + pe;
 }
 
 /** 예약들 → 막을 칸 목록 (날짜·플랫폼·상품 순). fromDate 이전 날짜의 칸은 뺀다 */
@@ -97,8 +98,7 @@ export function platformBlocks(rows: BookingRow[], fromDate: string): Block[] {
         const date = addDays(r.date, shift);
         for (const p of PLATFORM_PRODUCTS[platform]) {
           if (p === "시간당") continue;
-          const [ps, pe] = PRODUCT_HOURS[p];
-          if (shift * DAY + ps < b && a < shift * DAY + pe) add(date, platform, p, r.id, filledBy(p));
+          if (overlaps(r, date, p)) add(date, platform, p, r.id, filledBy(p));
         }
       }
       // 시간당: 날짜마다 자른 시간

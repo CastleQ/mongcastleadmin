@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { monthGrid, monthInfo, packageKind, TODAY_MARK, type PackageKind, type Reservation } from "@/lib/calendar";
+import { addDays, monthGrid, monthInfo, packageKind, TODAY_MARK, type PackageKind, type Reservation } from "@/lib/calendar";
 import { customerKey, type Customer } from "@/lib/customers";
 import { HOLIDAYS } from "@/lib/holidays";
-import { OPEN_COLOR, SLOTS, slotStates } from "@/lib/availability";
+import { OPEN_COLOR, SLOTS, slotStatesByTime } from "@/lib/availability";
 import type { Prices } from "@/lib/prices";
 import type { Contact } from "@/lib/settings";
 import { BuyChip, Chip } from "./chip";
@@ -91,7 +91,7 @@ export function Calendar({ month: initialMonth, today, isAdmin, rows, flagged = 
 
   const inMonth = rows.filter((r) => r.date.startsWith(month));
   const byDate = new Map<string, Reservation[]>();
-  for (const r of inMonth) byDate.set(r.date, [...(byDate.get(r.date) ?? []), r]);
+  for (const r of rows) byDate.set(r.date, [...(byDate.get(r.date) ?? []), r]);
   const flags = new Map(flagged.map((c) => [c.key, c]));
   const sales = inMonth.filter((r) => r.kind === "매출").length;
   const publicByDate: Record<string, (string | null)[]> = {};
@@ -129,7 +129,9 @@ export function Calendar({ month: initialMonth, today, isAdmin, rows, flagged = 
           const all = date ? byDate.get(date) ?? [] : [];
           const dayRows = all.filter((r) => r.kind === "매출");
           const buys = all.filter((r) => r.kind === "매입");
-          const states = slotStates(dayRows.map((r) => r.package));
+          // 전날 밤샘이 낮까지 이어질 수 있어 앞뒤 날 예약도 함께 본다
+          const near = date ? [-1, 0, 1].flatMap((n) => byDate.get(addDays(date, n)) ?? []).filter((r) => r.kind === "매출") : [];
+          const states = date ? slotStatesByTime(near, date) : null;
           const alignRight = dow >= 4; // 목~토는 팝오버를 오른쪽 맞춤 (화면 밖으로 안 나가게)
           const chip = (r: Reservation) => {
             const kind = packageKind(r.package);
@@ -159,8 +161,8 @@ export function Calendar({ month: initialMonth, today, isAdmin, rows, flagged = 
                     {SLOTS.map((s) => {
                       const booked = dayRows.filter((r) => packageKind(r.package) === s);
                       if (booked.length) return <div key={s} className="flex flex-1 flex-col gap-0.5">{booked.map(chip)}</div>;
-                      if (states[s] === "가능") return <Link key={s} href={`/ledger/new?date=${date}&package=${s}`} title={`${s} 예약 추가`} className={`${SLOT} bg-emerald-50 text-emerald-700 hover:bg-emerald-100`}><span className="font-semibold">{s}</span><span className="hidden sm:inline"> 가능</span></Link>;
-                      return <div key={s} className={`${SLOT} bg-zinc-100 text-zinc-400`}><span className="font-semibold">{s}</span><span className="hidden sm:inline"> {states[s]}</span></div>;
+                      if (states?.[s] === "가능") return <Link key={s} href={`/ledger/new?date=${date}&package=${s}`} title={`${s} 예약 추가`} className={`${SLOT} bg-emerald-50 text-emerald-700 hover:bg-emerald-100`}><span className="font-semibold">{s}</span><span className="hidden sm:inline"> 가능</span></Link>;
+                      return <div key={s} className={`${SLOT} bg-zinc-100 text-zinc-400`}><span className="font-semibold">{s}</span><span className="hidden sm:inline"> {states?.[s]}</span></div>;
                     })}
                   </div>
                   {dayRows.filter((r) => packageKind(r.package) === "기타").map(chip)}

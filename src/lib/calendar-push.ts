@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { addDays } from "./calendar.ts";
 import type { Ledger } from "./ledger.ts";
 
 /**
@@ -36,10 +37,7 @@ export function mergeSlotHours(v: unknown): SlotHours {
  * `new Date("...+09:00")` 로 만든 뒤 getDate/toISOString 을 섞으면 서버 시간대(UTC)에서 하루가 어긋난다.
  * 시간대를 아예 끌어들이지 않는 달력 계산으로 한다.
  */
-export const addDays = (date: string, days: number) => {
-  const [y, m, d] = date.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
-};
+export { addDays };
 const nextDay = (date: string) => addDays(date, 1);
 
 /** 예약 한 줄의 제목. 비어 있는 칸은 빼고 ' / ' 로 잇는다 */
