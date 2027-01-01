@@ -1,11 +1,9 @@
-import { DAYS, MAX_PEOPLE, PKGS, friendDiscountPct, type Prices } from "@/lib/prices";
-import { PACKAGE_HOURS, hourlyRate, packageTime, timeRange } from "@/lib/hours";
+import { DAYS, HOURLY_RATES, MAX_PEOPLE, PKGS, friendDiscountPct, type Prices } from "@/lib/prices";
+import { packageTime, timeRange } from "@/lib/hours";
 import { savePrices } from "./actions";
 
 const won = (n: number) => n.toLocaleString("ko-KR");
 const DAY_LABEL = { 평일: "월~목", 금: "금 · 공휴일 전날", 주말: "토·일·공휴일" } as const;
-/** 시간당 단가를 안내하는 패키지. 전일(하루종일)은 시간당으로 치지 않는다 */
-const HOURLY_PKGS = ["낮", "밤"] as const;
 const input = "w-28 rounded border border-zinc-300 px-2 py-1.5 text-right text-sm tabular-nums focus:border-zinc-900 focus:outline-none";
 
 /** 📌 가격 정보: settings의 요금표를 표로 보여주고, 아래에서 숫자만 고쳐 저장 */
@@ -29,29 +27,23 @@ export function PriceCard({ prices }: { prices: Prices }) {
             <tr><td>지인 할인</td><td colSpan={3}><strong>총 금액에서 {friendDiscountPct()}% 할인</strong> (청소보증금 없음)</td></tr>
           </tbody>
         </table>
-        {/* 시간당 단가: 위 표의 패키지 금액 ÷ 이용 시간. 따로 입력하는 값이 아니라 자동 계산이라 가격을 고치면 같이 바뀐다 */}
+        {/* 시간당 단가: 위 요금에서 계산하지 않는 고정값이라 '가격 수정'으로는 안 바뀐다 (lib/prices.ts HOURLY_RATES) */}
         <h4>시간당 단가</h4>
         <table>
-          <thead>
-            <tr>
-              <th></th>
-              {HOURLY_PKGS.map((pkg) => {
-                const t = packageTime(pkg);
-                return <th key={pkg}>{pkg}타임{t && <span style={{ fontWeight: 400 }}> ({timeRange(t.start, t.end)})</span>}</th>;
-              })}
-            </tr>
-          </thead>
+          <thead><tr><th></th>{Object.keys(HOURLY_RATES).map((k) => <th key={k}>{k}{k.endsWith("연장") && " (1시간)"}</th>)}</tr></thead>
           <tbody>
             {DAYS.map((d, i) => (
               <tr key={d}>
                 <td><strong>{DAY_LABEL[d]}</strong></td>
-                {HOURLY_PKGS.map((pkg) => (
-                  <td key={pkg} style={{ textAlign: "right" }}>{won(hourlyRate(prices[pkg][i], PACKAGE_HOURS[pkg]))}원/h</td>
-                ))}
+                {Object.entries(HOURLY_RATES).map(([k, v]) => <td key={k} style={{ textAlign: "right" }}>{won(v[i])}원/h</td>)}
               </tr>
             ))}
           </tbody>
         </table>
+        <ul>
+          <li>시간당 예약은 현재(2027-01-02) 스페이스클라우드에서만 가능, 최소 3시간 단위로만 예약 가능</li>
+          <li>연장은 뒷타임 예약이 비어 있을 때만 가능</li>
+        </ul>
 
         <details className="mt-3 rounded border border-zinc-200 not-prose">
           <summary className="cursor-pointer select-none px-3 py-2 text-sm text-zinc-600">가격 수정</summary>
