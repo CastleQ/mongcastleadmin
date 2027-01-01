@@ -21,7 +21,7 @@ export function suggestAmount(date: string, pkg: string | null, channel: string 
   const col = day === "평일" ? 0 : day === "금요일" ? 1 : 2;
   const base = prices[key][col];
   const extra = overnight ? prices.밤샘 : 0;
-  const over = key === "전일" ? 0 : Math.max(0, (headcount ?? 0) - prices.기준인원); // 전일은 인원 추가 무료
+  const over = Math.max(0, (headcount ?? 0) - prices.기준인원);
   const extraPeople = over * prices.인원추가;
   const deposit = depositFor(channel, prices.보증금);
   // 지인은 총 금액에서 20% 할인. 보증금은 지인에게 아예 없으므로(depositFor) 할인 대상 밖

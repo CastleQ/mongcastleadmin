@@ -1,4 +1,4 @@
-import { DAYS, PKGS, friendDiscountPct, type Prices } from "@/lib/prices";
+import { DAYS, MAX_PEOPLE, PKGS, friendDiscountPct, type Prices } from "@/lib/prices";
 import { PACKAGE_HOURS, hourlyRate, packageTime, timeRange } from "@/lib/hours";
 import { savePrices } from "./actions";
 
@@ -25,7 +25,7 @@ export function PriceCard({ prices }: { prices: Prices }) {
             ))}
             <tr><td>밤샘 옵션</td><td colSpan={3}>밤 패키지 +{won(prices.밤샘)} · <strong>전일 대관은 밤샘 무료</strong></td></tr>
             <tr><td>청소보증금</td><td colSpan={3}>+{won(prices.보증금)} (입금액에 포함, 퇴실 확인 후 환급 · 지인·기타 채널은 없음)</td></tr>
-            <tr><td>인원 추가</td><td colSpan={3}>기준 {prices.기준인원}인, 초과 1인당 +{won(prices.인원추가)} (전일은 무료)</td></tr>
+            <tr><td>인원 추가</td><td colSpan={3}>기준 {prices.기준인원}인, 초과 1인당 +{won(prices.인원추가)} (모든 패키지 동일, 최대 {MAX_PEOPLE}인)</td></tr>
             <tr><td>지인 할인</td><td colSpan={3}><strong>총 금액에서 {friendDiscountPct()}% 할인</strong> (청소보증금 없음)</td></tr>
           </tbody>
         </table>

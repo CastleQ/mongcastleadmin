@@ -92,7 +92,7 @@ export function UseTemplate({ templateId, templateName, body, phone, initial = {
   const autoTotal = quote?.base != null ? won(quoteTotal(quote.base, chosen, prices, pkg, people) + deposit) : "";
   // [이용료] = 패키지 값 + 기준인원 초과 가산금. 보증금·할인 같은 옵션은 빼고 '쓴 값'만 보여준다
   // (플랫폼 문구가 '이용료 N원 결제완료' 로 쓰는 금액 — 인원이 늘면 플랫폼에서 더 결제하고 온다)
-  const usageFee = quote?.base != null ? won(quote.base + extraPeopleFee(people, prices, pkg)) : "";
+  const usageFee = quote?.base != null ? won(quote.base + extraPeopleFee(people, prices)) : "";
 
   // 화면 입력값 → 문구에 들어갈 글자
   const shown: Record<string, string> = {};
