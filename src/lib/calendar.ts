@@ -64,6 +64,12 @@ export function todayKST(): string {
   return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
 }
 
+/** 날짜 ± 며칠 */
+export const addDays = (date: string, days: number) => {
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+};
+
 /** 하루치 매입을 항목(category)별로 묶음. 항목 순서는 처음 나온 순서, 각 묶음에 소계 */
 export function groupBuys(rows: Reservation[]): { category: string; total: number; rows: Reservation[] }[] {
   const map = new Map<string, Reservation[]>();
