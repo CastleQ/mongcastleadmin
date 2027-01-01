@@ -15,7 +15,7 @@ export const FRIEND_DISCOUNT_RATE = 0.8;
 export const friendDiscountPct = () => Math.round((1 - FRIEND_DISCOUNT_RATE) * 100);
 
 /** 정원. 손님 안내 문구에 쓴다 */
-export const MAX_PEOPLE = 22;
+export const MAX_PEOPLE = 25;
 
 /** 저가(개인 연락·계좌이체) 기준 */
 export const DEFAULT_PRICES: Prices = {

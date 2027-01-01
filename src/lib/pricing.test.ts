@@ -29,7 +29,7 @@ test("suggestAmount: 인원 추가는 11명부터 1인당 5,000원, 모든 패�
   const total = (date: string, pkg: string, n: number) => suggestAmount(date, pkg, null, undefined, n)?.total;
   assert.equal(total("2027-01-09", "낮", 10), 120_000);          // 토, 10명까지 기본
   assert.equal(total("2027-01-09", "밤", 11), 180_000 + 5_000);
-  assert.equal(total("2027-01-09", "전일", 22), 270_000 + 60_000); // 정원까지
+  assert.equal(total("2027-01-09", "전일", 25), 270_000 + 75_000); // 정원까지
   assert.equal(total("2027-01-06", "전일", 15), 100_000 + 25_000); // 평일 전일도 받는다
   assert.equal(total("2027-01-08", "밤+밤샘", 12), 110_000 + 30_000 + 10_000);
 });
