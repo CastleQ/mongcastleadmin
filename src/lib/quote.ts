@@ -25,23 +25,23 @@ export const quoteOptions = (p: Prices, pkg = ""): QuoteOption[] => [
 const won = (n: number) => n.toLocaleString("ko-KR");
 
 /**
- * 기준인원 초과 가산금. 전일 대관은 인원 추가가 무료다(가격 정보 표·pricing.ts 와 같은 규칙).
+ * 기준인원 초과 가산금. 모든 패키지·요일이 같다(가격 정보 표·pricing.ts 와 같은 규칙).
  * 인원수를 안 적었으면 0.
  */
-export function extraPeopleFee(headcount: number | null, p: Prices, pkg = ""): number {
-  if (pkg === "전일" || !headcount) return 0;
+export function extraPeopleFee(headcount: number | null, p: Prices): number {
+  if (!headcount) return 0;
   return Math.max(0, headcount - p.기준인원) * p.인원추가;
 }
 
 /**
  * 옵션 한 줄 문구: "밤샘 +30,000원" / "지인할인 -20%" / 전일이면 "밤샘 포함 (무료)".
- * 인원추가는 "이용인원 12인" (10인 초과분이 있으면 "+20,000원"까지).
+ * 인원추가는 "이용인원 12인" (10인 초과분이 있으면 "+10,000원"까지).
  * 목록에 없는 값(직접 입력)은 그대로
  */
 export function optionText(label: string, p: Prices, pkg = "", headcount: number | null = null): string {
   if (label === HEADCOUNT_OPTION) {
     if (!headcount) return ""; // 인원수를 아직 안 적었으면 줄을 만들지 않는다
-    const fee = extraPeopleFee(headcount, p, pkg);
+    const fee = extraPeopleFee(headcount, p);
     return `이용인원 ${headcount}인${fee ? ` (${headcount - p.기준인원}인 추가 +${won(fee)}원)` : ""}`;
   }
   const o = quoteOptions(p, pkg).find((x) => x.label === label);
@@ -101,6 +101,6 @@ export function quoteTotal(base: number, labels: string[], p: Prices, pkg = "", 
     const o = opts.find((x) => x.label === l);
     if (o) { sum += o.add; rate *= o.rate; }
   }
-  sum += extraPeopleFee(headcount, p, pkg);
+  sum += extraPeopleFee(headcount, p);
   return Math.round(sum * rate);
 }

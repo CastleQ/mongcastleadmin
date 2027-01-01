@@ -6,7 +6,7 @@ export type Prices = {
   낮: Triple; 밤: Triple; 전일: Triple;
   밤샘: number;   // 밤 패키지 옵션
   보증금: number; // 청소보증금 (입금액 포함, 지인·기타 채널 없음)
-  기준인원: number; 인원추가: number; // 기준인원 초과 시 1인당 (전일은 무료)
+  기준인원: number; 인원추가: number; // 기준인원 초과 시 1인당 (모든 패키지·요일 같음)
 };
 
 /** 지인 채널 할인: 총 금액 ×0.8 (= 20% 할인). 견적 계산과 가격 정보 표시가 같은 값을 쓴다 */
@@ -14,14 +14,17 @@ export const FRIEND_DISCOUNT_RATE = 0.8;
 /** 위 할인율을 "20" 처럼 퍼센트 숫자로 */
 export const friendDiscountPct = () => Math.round((1 - FRIEND_DISCOUNT_RATE) * 100);
 
+/** 정원. 손님 안내 문구에 쓴다 */
+export const MAX_PEOPLE = 25;
+
 /** 저가(개인 연락·계좌이체) 기준 */
 export const DEFAULT_PRICES: Prices = {
-  낮: [40_000, 40_000, 100_000],
-  밤: [70_000, 110_000, 170_000],
-  전일: [100_000, 180_000, 260_000],
+  낮: [40_000, 40_000, 120_000],
+  밤: [80_000, 110_000, 180_000],
+  전일: [100_000, 180_000, 270_000],
   밤샘: 30_000,
   보증금: 50_000,
-  기준인원: 10, 인원추가: 10_000,
+  기준인원: 10, 인원추가: 5_000,
 };
 
 type Legacy = { 기본?: Partial<Record<(typeof PKGS)[number], Triple>>; 플랫폼?: Partial<Record<(typeof PKGS)[number], Triple>> };

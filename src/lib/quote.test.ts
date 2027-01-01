@@ -31,17 +31,17 @@ test("quote: 밤+밤샘은 밤샘 값까지가 패키지 값이다", () => {
   // 옵션으로 밤샘을 또 골라도 두 번 더해지지 않는다
   assert.equal(optionText("밤샘", p, "밤+밤샘"), "밤샘 포함 (무료)");
   assert.equal(quoteTotal(140_000, ["밤샘"], p, "밤+밤샘"), 140_000);
-  // 인원 가산은 그대로 붙는다 (밤 패키지라 전일처럼 무료가 아니다)
-  assert.equal(quoteTotal(140_000, [], p, "밤+밤샘", 13), 170_000);
+  // 인원 가산은 그대로 붙는다 
+  assert.equal(quoteTotal(140_000, [], p, "밤+밤샘", 13), 155_000);
 });
 
 test("quote: 전일 대관은 밤샘 무료", () => {
   const p = DEFAULT_PRICES;
   assert.equal(optionText("밤샘", p, "전일"), "밤샘 포함 (무료)");
   assert.equal(optionText("밤샘", p, "밤"), "밤샘 +30,000원");
-  assert.equal(quoteTotal(260_000, ["밤샘"], p, "전일"), 260_000);
-  assert.equal(quoteTotal(170_000, ["밤샘"], p, "밤"), 170_000 + 30_000);
-  assert.equal(quoteTotal(260_000, ["밤샘", "지인할인"], p, "전일"), 208_000);
+  assert.equal(quoteTotal(270_000, ["밤샘"], p, "전일"), 270_000);
+  assert.equal(quoteTotal(180_000, ["밤샘"], p, "밤"), 180_000 + 30_000);
+  assert.equal(quoteTotal(270_000, ["밤샘", "지인할인"], p, "전일"), 216_000);
 });
 
 test("quote: 입금안내 총액에 붙는 청소보증금", () => {
@@ -52,30 +52,29 @@ test("quote: 입금안내 총액에 붙는 청소보증금", () => {
   assert.equal(templateDeposit(p, false, ["청소보증금"]), 0);  // 옵션으로 이미 골랐으면 두 번 세지 않는다
 });
 
-test("quote: 인원추가 — 기준 10인까지 무료, 넘으면 1인당 10,000원", () => {
-  const p = DEFAULT_PRICES; // 기준인원 10, 인원추가 10,000
-  assert.equal(extraPeopleFee(8, p, "밤"), 0);
-  assert.equal(extraPeopleFee(10, p, "밤"), 0);
-  assert.equal(extraPeopleFee(13, p, "밤"), 30_000);
-  assert.equal(extraPeopleFee(13, p, "전일"), 0); // 전일은 인원 추가 무료
-  assert.equal(extraPeopleFee(null, p, "밤"), 0);
+test("quote: 인원추가 — 기준 10인까지 무료, 넘으면 1인당 5,000원 (모든 패키지)", () => {
+  const p = DEFAULT_PRICES; // 기준인원 10, 인원추가 5,000
+  assert.equal(extraPeopleFee(8, p), 0);
+  assert.equal(extraPeopleFee(10, p), 0);
+  assert.equal(extraPeopleFee(13, p), 15_000);
+  assert.equal(extraPeopleFee(null, p), 0);
 
   assert.equal(optionText(HEADCOUNT_OPTION, p, "밤", 8), "이용인원 8인");
-  assert.equal(optionText(HEADCOUNT_OPTION, p, "밤", 13), "이용인원 13인 (3인 추가 +30,000원)");
-  assert.equal(optionText(HEADCOUNT_OPTION, p, "전일", 13), "이용인원 13인"); // 전일은 가산금 없음
+  assert.equal(optionText(HEADCOUNT_OPTION, p, "밤", 13), "이용인원 13인 (3인 추가 +15,000원)");
+  assert.equal(optionText(HEADCOUNT_OPTION, p, "전일", 13), "이용인원 13인 (3인 추가 +15,000원)"); // 전일도 같다
   assert.equal(optionText(HEADCOUNT_OPTION, p, "밤", null), ""); // 인원수를 안 적으면 줄이 안 생긴다
 
-  assert.equal(quoteTotal(170_000, [HEADCOUNT_OPTION], p, "밤", 13), 200_000);
+  assert.equal(quoteTotal(180_000, [HEADCOUNT_OPTION], p, "밤", 13), 195_000);
   // 옵션 여러 칸에서 같은 '인원추가'를 골라도 한 번만 센다
-  assert.equal(quoteTotal(170_000, [HEADCOUNT_OPTION, HEADCOUNT_OPTION], p, "밤", 13), 200_000);
-  assert.equal(quoteTotal(170_000, [HEADCOUNT_OPTION, "청소보증금"], p, "밤", 13), 250_000);
-  assert.equal(quoteTotal(170_000, [HEADCOUNT_OPTION], p, "밤", 10), 170_000);
+  assert.equal(quoteTotal(180_000, [HEADCOUNT_OPTION, HEADCOUNT_OPTION], p, "밤", 13), 195_000);
+  assert.equal(quoteTotal(180_000, [HEADCOUNT_OPTION, "청소보증금"], p, "밤", 13), 245_000);
+  assert.equal(quoteTotal(180_000, [HEADCOUNT_OPTION], p, "밤", 10), 180_000);
   // 인원수만 적어도 가산금이 들어간다 (옵션은 '이용인원 N인' 줄을 문구에 넣을지일 뿐)
-  assert.equal(quoteTotal(170_000, [], p, "밤", 13), 200_000);
-  assert.equal(quoteTotal(170_000, ["청소보증금"], p, "밤", 13), 250_000);
-  assert.equal(quoteTotal(260_000, [], p, "전일", 13), 260_000); // 하루종일은 그래도 무료
-  assert.equal(quoteTotal(170_000, [], p, "밤", null), 170_000);
-  assert.equal(quoteTotal(170_000, ["지인할인"], p, "밤", 13), 160_000); // (170+30)×0.8
+  assert.equal(quoteTotal(180_000, [], p, "밤", 13), 195_000);
+  assert.equal(quoteTotal(180_000, ["청소보증금"], p, "밤", 13), 245_000);
+  assert.equal(quoteTotal(270_000, [], p, "전일", 13), 285_000); // 하루종일도 같다
+  assert.equal(quoteTotal(180_000, [], p, "밤", null), 180_000);
+  assert.equal(quoteTotal(180_000, ["지인할인"], p, "밤", 13), 156_000); // (180+15)×0.8
 });
 
 test("ledgerAmount: 거래 입금액은 **보증금을 포함**한다 (문구의 총액과 다를 수 있다)", () => {
@@ -85,7 +84,7 @@ test("ledgerAmount: 거래 입금액은 **보증금을 포함**한다 (문구의
   // 별도컨택도 같다 (여긴 전부터 맞게 들어가고 있었다)
   assert.equal(ledgerAmount(110_000, [], p, "밤", null, "별도컨택"), 160_000);
   // 인원 가산금도 함께
-  assert.equal(ledgerAmount(110_000, [], p, "밤", 13, "네이버플레이스"), 190_000);
+  assert.equal(ledgerAmount(110_000, [], p, "밤", 13, "네이버플레이스"), 175_000);
   // 밤+밤샘은 밤샘 값이 패키지 값에 들어 있다
   assert.equal(ledgerAmount(140_000, [], p, "밤+밤샘", null, "스페이스클라우드"), 190_000);
   // 지인은 보증금 없음 (할인도 적용)
