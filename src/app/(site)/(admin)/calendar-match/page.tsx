@@ -14,7 +14,7 @@ const small = "rounded border px-1.5 py-0.5 text-xs hover:bg-zinc-50";
 
 /**
  * 달력 맞추기 — 장부 예약을 보고 네이버·스페이스클라우드에서 막아야 할 칸을 보여주고,
- * 막은 칸은 [AI가 막음]·[손으로 막음]으로 기록한다 (platform_blocks 표, supabase/platform-blocks.sql).
+ * 막은 칸은 [자동으로 막음]·[손으로 막음]으로 기록한다 (platform_blocks 표, supabase/platform-blocks.sql).
  * 표가 아직 없으면 기록 버튼만 숨기고 계산은 그대로 보여준다 (작업 규칙 0-1).
  */
 export default async function CalendarMatchPage() {
@@ -47,7 +47,7 @@ export default async function CalendarMatchPage() {
       <h2 className="mb-2 text-xl font-bold">달력 맞추기</h2>
       <p className="mb-4 text-sm text-zinc-600">
         장부의 오늘 이후 예약을 보고 네이버·스페이스클라우드에서 <b>막아야 할 칸</b>을 계산했어요 (규칙: <code>docs/운영규칙.md</code> 4-1).
-        플랫폼에서 막은 뒤 칸 옆 버튼으로 <b>누가 막았는지</b> 기록해 두면, 예약이 취소됐을 때 AI는 자기가 막은 칸만 다시 열어요.
+        플랫폼에서 막은 뒤 칸 옆 버튼으로 <b>누가 막았는지</b> 기록해 두면, 예약이 취소됐을 때 자동으로 막은 칸만 다시 열 수 있어요.
       </p>
       {error && <p className="mb-4 rounded bg-red-50 px-3 py-2 text-sm text-red-700">장부를 못 읽었어요: {error.message}</p>}
       {!tableReady && (
@@ -107,7 +107,7 @@ export default async function CalendarMatchPage() {
           <ul className="space-y-1 px-4 py-3 text-sm">
             {stale.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center gap-2">
-                <span>{dayLabel(r.date)} {r.platform} {r.product}{r.hours && ` ${r.hours}`} · {r.blocked_by === "AI" ? "AI가 막음" : "사장님이 막음"}</span>
+                <span>{dayLabel(r.date)} {r.platform} {r.product}{r.hours && ` ${r.hours}`} · {r.blocked_by === "AI" ? "자동으로 막음" : "사장님이 막음"}</span>
                 <form action={unmarkBlock}><input type="hidden" name="id" value={r.id} /><button className={small}>기록 지우기</button></form>
               </li>
             ))}
@@ -125,7 +125,7 @@ function BlockItem({ block: b, record, canRecord }: { block: Block; record?: Blo
   if (record) {
     return (
       <li className="flex flex-wrap items-center gap-2">
-        <span className="rounded bg-green-100 px-2 py-0.5 text-green-900">✓ {label} · {record.blocked_by === "AI" ? "AI가 막음" : "사장님이 막음"}</span>
+        <span className="rounded bg-green-100 px-2 py-0.5 text-green-900">✓ {label} · {record.blocked_by === "AI" ? "자동으로 막음" : "사장님이 막음"}</span>
         <form action={unmarkBlock}><input type="hidden" name="id" value={record.id} /><button className={small}>기록 지우기</button></form>
       </li>
     );
@@ -140,7 +140,7 @@ function BlockItem({ block: b, record, canRecord }: { block: Block; record?: Blo
           <input type="hidden" name="product" value={b.product} />
           <input type="hidden" name="hours" value={hours} />
           <input type="hidden" name="blocked_by" value={by} />
-          <button className={small}>{by === "AI" ? "AI가 막음" : "손으로 막음"}</button>
+          <button className={small}>{by === "AI" ? "자동으로 막음" : "손으로 막음"}</button>
         </form>
       ))}
     </li>

@@ -1,11 +1,11 @@
-// 스페이스클라우드 호스트센터 달력: 하루의 예약 줄을 읽고, 모자란 시간에 'AI막기'를 추가한다.
+// 스페이스클라우드 호스트센터 달력: 하루의 예약 줄을 읽고, 모자란 시간에 '예약막기'를 추가한다.
 import { Fail } from "./reasons.js";
 import { ALREADY, close, CUSTOMER, loaded, NEW, open, PAST, reread, wait, withTab } from "./tabs.js";
 
 const PRODUCTS = { 시간당: "138473", 하루종일: "138470", 밤타임: "138457", 낮타임: "138265" };
 /** 그날 안에서 이만큼 차 있으면 못 파는 칸. 하루종일의 다음날 0~9시는 시간당 칸이 따로 막는다 */
 const SPAN = { 낮타임: [10, 17], 밤타임: [18, 23], 하루종일: [10, 24] };
-const NAME = "AI막기";
+const NAME = "예약막기"; // 2027-01-02 전에 넣은 줄은 이름이 'AI막기'다 → 읽을 땐 둘 다 내 것으로 본다
 export const url = (c) => `https://partner.spacecloud.kr/reservation-calendar?space=81323&product=${PRODUCTS[c.product]}`;
 const monthOf = (c) => +c.date.slice(0, 4) * 12 + +c.date.slice(5, 7) - 1;
 const dayOf = (c) => +c.date.slice(8);
@@ -36,7 +36,7 @@ async function goto(run, c) {
     return { text: bk.txt(td) };
   }, monthOf(c), dayOf(c), PRODUCTS[c.product]);
   if (r.why) throw new Fail(r.code, r.why);
-  return [...r.text.matchAll(/(\D)\s?(\d{1,2})~(\d{1,2}),\s?(AI막기)?/g)].map((m) => ({ mark: m[1], s: +m[2], e: +m[3], ai: !!m[4] })).filter((x) => x.mark !== "취");
+  return [...r.text.matchAll(/(\D)\s?(\d{1,2})~(\d{1,2}),\s?(예약막기|AI막기)?/g)].map((m) => ({ mark: m[1], s: +m[2], e: +m[3], ai: !!m[4] })).filter((x) => x.mark !== "취");
 }
 const read = (c) => withTab(url(c), (run) => goto(run, c));
 
@@ -100,7 +100,7 @@ async function fill(c) {
     const own = list.filter((x) => x.mark === "추" && need.some(([s, e]) => x.s < e && s < x.e));
     return own.length ? { state: ALREADY, by: own.every((x) => x.ai) ? "AI" : "사장님" } : { state: CUSTOMER };
   }
-  const memo = `AI 달력맞추기 ${now.toLocaleDateString("sv-SE")} 장부#${c.ids.join(",")}`;
+  const memo = `${now.toLocaleDateString("sv-SE")} 장부#${c.ids.join(",")}`;
   const whole = !list.length && (c.product === "낮타임" || c.product === "밤타임");
   let saved = false;
   try {
@@ -111,7 +111,7 @@ async function fill(c) {
   return { state: NEW, by: "AI" };
 }
 
-/** s~e시에 'AI막기' 추가. 새로 열어 확인한다 */
+/** s~e시에 '예약막기' 추가. 새로 열어 확인한다 */
 async function add(c, s, e, memo) {
   await withTab(url(c), async (run, press) => {
     if ((await goto(run, c)).some((x) => x.s < e && s < x.e)) throw new Fail("customer");

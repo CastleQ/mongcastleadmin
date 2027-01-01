@@ -23,7 +23,7 @@ async function check(run, c) {
 }
 const read = (c) => withTab(url(c), (run) => check(run, c));
 
-/** 네이버엔 메모 칸이 없다 → 내가 막은 칸을 여기 적어 두면, admin 기록 전에 끊겨도 'AI가 막음'으로 기록된다 */
+/** 네이버엔 메모 칸이 없다 → 내가 막은 칸을 여기 적어 두면, admin 기록 전에 끊겨도 '자동으로 막음'으로 기록된다 */
 const mine = async () => (await chrome.storage.local.get("naverDone")).naverDone ?? [];
 
 export const knows = (c) => !!ITEMS[c.product];
