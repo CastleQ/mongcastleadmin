@@ -37,7 +37,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/reserva
     return (
       <>
         <h2 className="mb-4 text-lg font-bold sm:text-xl">예약 검색</h2>
-        <SearchBox initial={query} />
+        <div className="mb-4"><SearchBox initial={query} /></div>
         <p className="mb-2 text-sm text-zinc-500">&quot;{query}&quot; 검색 결과 {hits.length}건 · 행을 누르면 그 달 달력에서 강조해 보여줘요</p>
         {hits.length === 0
           ? <p className="py-10 text-center text-zinc-500">맞는 거래가 없어요.</p>

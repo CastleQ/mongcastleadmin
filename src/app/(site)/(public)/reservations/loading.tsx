@@ -2,11 +2,11 @@
 export default function Loading() {
   return (
     <div className="animate-pulse" aria-busy="true" aria-label="불러오는 중">
-      <div className="mb-4 flex items-start justify-between">
+      <div className="mb-1 flex items-start justify-between">
         <div className="h-8 w-44 rounded bg-zinc-200 sm:h-9 sm:w-72" />
         <div className="h-7 w-32 rounded bg-zinc-200 sm:w-64" />
       </div>
-      <div className="mb-4 h-10 rounded bg-zinc-100" />
+      <div className="mb-2 h-[34px] rounded bg-zinc-100" />
       <div className="grid grid-cols-7 border-l border-t border-zinc-200">
         {Array.from({ length: 42 }, (_, i) => (
           <div key={i} className={`border-r border-b border-zinc-200 ${i < 7 ? "h-9 bg-zinc-50" : "min-h-16 p-1 sm:min-h-24"}`}>

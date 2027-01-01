@@ -99,10 +99,11 @@ export function Calendar({ month: initialMonth, today, isAdmin, rows, flagged = 
 
   return (
     <>
-      <div className="mb-4 flex items-start justify-between gap-2">
+      {/* 관리자: PC에선 검색창이 제목 바로 아래(동기화 단추와 같은 줄), 좁은 화면에선 단추들 아래 한 줄 */}
+      <div className={toolbar ? "mb-2 grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 lg:grid-cols-[minmax(0,28rem)_1fr]" : "mb-4 flex items-start justify-between gap-2"}>
         <h2 className="text-[22px] font-bold whitespace-nowrap sm:text-3xl"><span className="hidden sm:inline">예약 현황 · </span>{info.year}년 {info.month}월</h2>
         {/* 달 이동·추가 단추와 동기화 단추를 오른쪽에 위아래로 둔다 */}
-        <div className="flex flex-col items-end gap-1">
+        <div className={`flex flex-col items-end gap-1 ${toolbar ? "lg:row-span-2 lg:justify-between" : ""}`}>
           <div className="flex gap-1">
             <button type="button" onClick={() => show(info.prev)} className={btn}>‹<span className="hidden sm:inline"> 이전달</span></button>
             <button type="button" onClick={() => show(today.slice(0, 7))} className={btn}>오늘</button>
@@ -111,9 +112,8 @@ export function Calendar({ month: initialMonth, today, isAdmin, rows, flagged = 
           </div>
           {isAdmin ? <SyncButton /> : <ContactButton contact={contact ?? null} />}
         </div>
+        {toolbar && <div className="col-span-2 lg:col-span-1">{toolbar}</div>}
       </div>
-
-      {toolbar}
 
       <div ref={grid} className="grid grid-cols-7 border-l border-t border-zinc-200 text-xs sm:text-sm">
         {DOW.map((d, i) => (
