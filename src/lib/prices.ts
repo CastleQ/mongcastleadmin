@@ -14,6 +14,14 @@ export const FRIEND_DISCOUNT_RATE = 0.8;
 /** 위 할인율을 "20" 처럼 퍼센트 숫자로 */
 export const friendDiscountPct = () => Math.round((1 - FRIEND_DISCOUNT_RATE) * 100);
 
+/** 시간당 단가 [평일, 금, 주말]. 패키지 요금과 상관없이 사장님이 정한 값 (2027-01-02) */
+export const HOURLY_RATES: Record<"낮타임" | "밤타임" | "낮 연장" | "밤 연장", Triple> = {
+  낮타임: [6_000, 6_000, 40_000],
+  밤타임: [16_000, 30_000, 60_000],
+  "낮 연장": [6_000, 6_000, 10_000],
+  "밤 연장": [10_000, 10_000, 10_000],
+};
+
 /** 정원. 손님 안내 문구에 쓴다 */
 export const MAX_PEOPLE = 25;
 
