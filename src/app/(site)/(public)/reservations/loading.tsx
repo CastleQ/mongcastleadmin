@@ -2,7 +2,7 @@
 export default function Loading() {
   return (
     <div className="animate-pulse" aria-busy="true" aria-label="불러오는 중">
-      <div className="mb-1 flex items-start justify-between">
+      <div className="mb-1 flex items-start lg:mb-[18px] justify-between">
         <div className="h-8 w-44 rounded bg-zinc-200 sm:h-9 sm:w-72" />
         <div className="h-7 w-32 rounded bg-zinc-200 sm:w-64" />
       </div>
