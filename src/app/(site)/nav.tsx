@@ -37,7 +37,7 @@ function Fold({ title, items, path }: { title: string; items: NavItem[]; path: s
   const [open, setOpen] = useState(false);
   const here = items.some((n) => isActive(n, path));
   return (
-    <div className="flex shrink-0 md:block">
+    <div data-fold className="flex shrink-0 md:block">
       <button type="button" aria-expanded={open}
         onClick={(e) => {
           const el = e.currentTarget;
