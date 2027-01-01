@@ -49,7 +49,7 @@ export function SearchBox({ initial = "" }: { initial?: string }) {
   };
 
   return (
-    <div ref={box} className="relative mb-4 max-w-md">
+    <div ref={box} className="relative max-w-md">
       <form action="/reservations" className="flex gap-1">
         <input name="q" value={q} autoComplete="off" placeholder="고객명 · 연락처 · 콘텐츠 · 비고 검색" aria-label="예약 검색"
           onFocus={() => { load(); setOpen(true); }}
