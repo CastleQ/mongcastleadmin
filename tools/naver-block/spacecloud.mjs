@@ -1,4 +1,4 @@
-// 스페이스클라우드 호스트센터 캘린더: 상품·날짜·시간에 '외부예약'을 추가해 막는다 (예약자명 'AI막기').
+// 스페이스클라우드 호스트센터 캘린더: 상품·날짜·시간에 '외부예약'을 추가해 막는다 (예약자명 '예약막기').
 import { ALREADY, CUSTOMER, label, Later, NEW, openTab, PAST, say, Skip, Stop } from "./whale.mjs";
 
 const PRODUCTS = { 시간당: "138473", 하루종일: "138470", 밤타임: "138457", 낮타임: "138265" };
@@ -6,7 +6,7 @@ const PRODUCTS = { 시간당: "138473", 하루종일: "138470", 밤타임: "1384
 const SPAN = { 낮타임: [10, 17], 밤타임: [18, 23], 하루종일: [10, 24] };
 const BASE = process.env.BLOCK_SPACE ?? "https://partner.spacecloud.kr";
 const calendar = (product) => `${BASE}/reservation-calendar?space=81323&product=${PRODUCTS[product]}`;
-const NAME = "AI막기";
+const NAME = "예약막기";
 
 const HELPERS = `
   const next = () => [...document.querySelectorAll("a.btn_next")].find(vis);
@@ -71,7 +71,7 @@ export async function openSpace() {
       return { product: s?.value, day: td && day(td), text: td && txt(td) };`);
     if (r.product !== PRODUCTS[c.product]) throw new Skip("달력의 상품이 다름");
     if (r.day !== +c.date.slice(8)) throw new Skip("달력에서 날짜 칸을 찾지 못함");
-    return [...r.text.matchAll(/(\D)\s?(\d{1,2})~(\d{1,2}),\s?(AI막기)?/g)]
+    return [...r.text.matchAll(/(\D)\s?(\d{1,2})~(\d{1,2}),\s?(예약막기|AI막기)?/g)]
       .map((m) => ({ mark: m[1], s: +m[2], e: +m[3], ai: !!m[4] })).filter((x) => x.mark !== "취");
   };
 
@@ -83,7 +83,7 @@ export async function openSpace() {
     await step("작은 달력에서 날짜를 못 고름", `for (let i = 0; i < 24 && month(mini()) < ${monthOf(c)}; i++) { [...document.querySelectorAll("a.btn_month_next")].find(vis).click(); await wait(400); }
       if (month(mini()) !== ${monthOf(c)}) return false;
       const d = [...mini().querySelectorAll("td a")].find((a) => !a.classList.contains("disable") && +a.textContent.trim() === ${+c.date.slice(8)}); if (!d) return false; d.click(); await wait(500); return true;`);
-    const memo = `AI 달력맞추기 ${today} 장부#${c.ids.join(",")}`;
+    const memo = `${today} 장부#${c.ids.join(",")}`;
     const f = await step("입력 칸을 못 채움", `const q = (i) => document.getElementById(i);
       const pick = (i, h) => { const o = [...q(i).options].find((x) => parseInt(x.text) === h); if (o) set(q(i), o.value); return !!o; };
       if (!pick("shour", ${s})) return null; await wait(200); if (!pick("ehour", ${e})) return null; await wait(200);

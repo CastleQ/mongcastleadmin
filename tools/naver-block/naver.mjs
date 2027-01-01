@@ -7,7 +7,7 @@ const ITEMS = { 낮타임: "7966502", 밤타임: "7966534", 하루종일: "79682
 const BASE = process.env.BLOCK_NAVER ?? "https://partner.booking.naver.com";
 const HOME = `${BASE}/bizes/1718266`;
 
-// 네이버엔 메모 칸이 없다 → 막은 직후 여기 적어 두면, admin 기록 전에 끊겨도 다음 실행 때 'AI가 막음'으로 기록된다
+// 네이버엔 메모 칸이 없다 → 막은 직후 여기 적어 두면, admin 기록 전에 끊겨도 다음 실행 때 '자동으로 막음'으로 기록된다
 const DONE = join(DATA, "ai-blocked.json");
 const done = new Set(existsSync(DONE) ? JSON.parse(readFileSync(DONE, "utf8")) : []);
 

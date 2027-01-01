@@ -9,7 +9,7 @@ const button = (className, onclick, ...kids) => Object.assign(el("button", class
 const more = (code, detail) => {
   if (!detail || known(detail) === code) return "";
   if (/[가-힣]/.test(detail)) return detail.slice(0, 120);
-  return known(detail) ? reason(known(detail)).cause : `웨일이 알려 준 오류 원문(Claude에게 보여 주세요): ${detail.slice(0, 120)}`;
+  return known(detail) ? reason(known(detail)).cause : `웨일이 알려 준 오류 원문(이 화면을 찍어 두세요): ${detail.slice(0, 120)}`;
 };
 
 async function draw() {
