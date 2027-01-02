@@ -3,6 +3,7 @@
 // '예약으로 참' 칸도 하루 한 번 실제로 차 있는지 보고, 비어 있으면 막는다 — 플랫폼에서 환불하고 장부로만 진행하는 예약이 있다.
 // 막지 못하면 이유와 추천을 알리고 사장님이 고른다. 답이 없으면 추천대로 한다 (reasons.js).
 import * as naver from "./naver.js";
+import { readPlatform } from "./read.js";
 import * as space from "./space.js";
 import { Fail, reason } from "./reasons.js";
 import { getEvery, nextAt } from "./schedule.js";
@@ -37,18 +38,18 @@ const showFails = () => chrome.windows.create({ url: "fail.html", type: "popup",
 chrome.notifications.onClicked.addListener((id) => { chrome.notifications.clear(id); if (id === "fail") showFails(); else chrome.tabs.create({ url: id }); });
 
 class AdminLogin extends Error {}
-async function api(method, body) {
-  const r = await fetch(`${ADMIN}/api/block-run`, { method, credentials: "include", cache: "no-store", ...(body && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) });
+async function api(method, body, path = "block-run") {
+  const r = await fetch(`${ADMIN}/api/${path}`, { method, credentials: "include", cache: "no-store", ...(body && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) });
   if (r.redirected || r.status === 401) throw new AdminLogin("몽캐슬 admin 로그인이 필요해요.");
   if (!r.ok) throw new Error(`admin 응답 ${r.status}`);
   return r.json();
 }
 const mark = (c, by) => api("PUT", { date: c.date, platform: c.platform, product: c.product, hours: c.hours, blocked_by: by });
-/** 1분 신호 → [예약 막기]를 누른 시각 */
+/** 1분 신호 → admin에서 [예약 막기](request)·[플랫폼과 비교하기](read)를 누른 시각 */
 async function beat(working) {
   const m = await load(), next = nextAt(m.last, await getEvery()), whole = Object.values(m.fails).filter((f) => !f.cell);
   const state = working ? "작업 중" : whole.some((f) => f.code !== "login") ? "멈춤" : whole.length ? "로그인 필요" : "대기";
-  return (await api("POST", { state, note: working || m.note || "처음 확인을 기다리고 있어요.", next: next && new Date(next).toISOString(), handled: m.handled })).request;
+  return (await api("POST", { state, note: working || m.note || "처음 확인을 기다리고 있어요.", next: next && new Date(next).toISOString(), handled: m.handled }));
 }
 const busy = (text) => chrome.storage.session.set({ busy: text });
 
@@ -106,9 +107,16 @@ async function match(pressed) {
   return { rows, note: `${Object.entries(made).map(([p, n]) => `${p}에서 ${n}건`).join(", ")}\n${left ? `${left}건은 막지 못했어요.` : "예약 막기가 성공적으로 끝났어요."}` };
 }
 
+/** 두 플랫폼의 수정 화면을 읽어 admin에 보낸다. 고치지는 않는다 */
+async function look(at) {
+  await update((x) => { x.read = at; }); // 먼저 적는다: 도중에 안 되면 1분마다 되풀이하지 않고, 사장님이 다시 누를 때 한다
+  const say = async (text) => { await busy(text); await beat(text).catch(() => {}); };
+  for (const platform of Object.keys(SITES)) await api("POST", { platform, ...(await readPlatform(platform, say)) }, "platform-read");
+}
+
 let running = false;
 async function tick(pressed) {
-  if (running) { if (!pressed) await beat("칸을 확인하고 있어요.").catch(() => {}); return; }
+  if (running) { if (!pressed) await beat((await chrome.storage.session.get("busy")).busy ?? "칸을 확인하고 있어요.").catch(() => {}); return; }
   running = true;
   // 일하는 동안 웨일이 이 프로그램을 재우지 않게 한다 (30초 쉬면 잔다)
   const awake = setInterval(() => chrome.runtime.getPlatformInfo(), 20_000);
@@ -121,9 +129,9 @@ async function tick(pressed) {
     const { workTab } = await chrome.storage.session.get("workTab"); // 지난번에 끊겨 남은 탭
     if (workTab) await close(workTab);
     await chrome.storage.session.remove(["workTab", "busy"]);
-    let request;
+    let request, read;
     try {
-      request = await beat();
+      ({ request, read } = await beat());
       if ((await load()).login) await update((x) => { x.login = false; });
     } catch (e) {
       if (e instanceof AdminLogin) await askLogin(e);
@@ -132,10 +140,18 @@ async function tick(pressed) {
     }
     const m = await load(), next = nextAt(m.last, await getEvery());
     const asked = request && (!m.handled || Date.parse(request) > Date.parse(m.handled));
-    if (!pressed && !asked && (next === null || Date.now() < next)) return;
+    const time = () => { const d = new Date(); return `${d.getMonth() + 1}/${d.getDate()} ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`; };
+    if (!pressed && !asked && (next === null || Date.now() < next)) {
+      if (!read || read === m.read) return;
+      try { await look(read); } catch (e) {
+        if (e instanceof AdminLogin) return askLogin(e);
+        await update((x) => { x.note = `${time()} 플랫폼 화면을 끝까지 읽지 못했어요 (${e.message}).`; });
+      }
+      await beat().catch(() => {});
+      return;
+    }
     await busy("막을 칸을 확인하고 있어요.");
     await beat("막을 칸을 확인하고 있어요.").catch(() => {});
-    const time = () => { const d = new Date(); return `${d.getMonth() + 1}/${d.getDate()} ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`; };
     try {
       const { rows, note } = await match(pressed || asked);
       await update((x) => { x.rows = rows; x.note = `${time()}에 ${note}`; });

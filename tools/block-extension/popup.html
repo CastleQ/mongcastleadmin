@@ -22,6 +22,7 @@
   #toast:not(:empty) { padding: 6px 0; white-space: nowrap; letter-spacing: -.03em; background: var(--ink); color: var(--bg); font-size: 9.1px; text-align: center; animation: gone 1s linear 2s forwards; }
   @keyframes gone { to { opacity: 0; } }
   .every { align-items: center; white-space: nowrap; }
+  #read { width: 100%; margin-top: 10px; }
   select { padding: 3px 6px; font-size: 13px; }
 </style>
 <header class="band"><div class="top"><h1>달력 맞추기</h1><a href="https://mongcastleadmin.vercel.app/reservations" target="_blank">admin에서 보기</a></div><p id="note" aria-live="polite"></p></header>
@@ -31,6 +32,8 @@
 <footer>
   <div class="every"><label for="every">자동으로 막기</label><select id="every"></select></div>
   <p id="next" class="sub"></p>
+  <button id="read">네이버 화면 읽기</button>
+  <p id="readout" class="sub" role="status"></p>
 </footer>
 <div id="toast" role="status"></div>
 <script type="module" src="popup.js"></script>

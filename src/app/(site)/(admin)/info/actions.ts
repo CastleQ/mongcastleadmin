@@ -4,9 +4,19 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { HOURLY, PKGS, mergePrices, type Triple } from "@/lib/prices";
+import { READ_REQUEST_KEY } from "@/lib/platform-compare";
 import { EVENTS_KEY, EVENTS_PREV_KEY, findField, parseEvents, type PromoEvent } from "@/lib/platform-texts";
 
 const clean = (s: FormDataEntryValue | string | null) => (typeof s === "string" ? s.replace(/\r\n/g, "\n").trim() : "");
+
+/** [플랫폼과 비교하기] — 웨일 확장프로그램이 1분 안에 보고 읽기 시작하도록 누른 시각만 남긴다 */
+export async function requestRead() {
+  const now = new Date().toISOString();
+  const supabase = await createClient();
+  const { error } = await supabase.from("settings").upsert({ key: READ_REQUEST_KEY, value: { at: now }, updated_at: now });
+  if (error) throw new Error(error.message);
+  revalidatePath("/info");
+}
 
 /** 섹션 저장 (기록은 DB 트리거가 자동으로 남김) */
 export async function saveSection(id: number, title: string, body: string) {
