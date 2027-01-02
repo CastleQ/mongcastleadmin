@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { HOURLY, PKGS, mergePrices, type Triple } from "@/lib/prices";
+import { EVENTS_KEY, EVENTS_PREV_KEY, findField, parseEvents, type PromoEvent } from "@/lib/platform-texts";
 
 const clean = (s: FormDataEntryValue | string | null) => (typeof s === "string" ? s.replace(/\r\n/g, "\n").trim() : "");
 
@@ -54,14 +56,48 @@ export async function restoreVersion(sectionId: number, versionId: number) {
 
 /** 📌 가격 정보 저장 → settings.prices (거래 제안가·템플릿 자리표가 함께 바뀜) */
 export async function savePrices(formData: FormData) {
-  const { DAYS, PKGS, mergePrices } = await import("@/lib/prices");
-  const num = (k: string) => Number(String(formData.get(k) ?? "").replace(/[^0-9]/g, "")) || 0;
-  const value = mergePrices({
-    ...Object.fromEntries(PKGS.map((p) => [p, DAYS.map((_, i) => num(`${p}.${i}`))])),
-    밤샘: num("밤샘"), 보증금: num("보증금"), 기준인원: num("기준인원"), 인원추가: num("인원추가"),
-  });
   const supabase = await createClient();
+  // 화면에 없던 칸(배포 전에 열어 둔 옛 화면)은 지금 값을 그대로 둔다
+  const { data, error: readError } = await supabase.from("settings").select("value").eq("key", "prices").maybeSingle();
+  if (readError) throw new Error(readError.message);
+  const now = mergePrices(data?.value);
+  const num = (k: string, old: number) => (formData.has(k) ? Number(clean(formData.get(k)).replace(/[^0-9]/g, "")) || 0 : old);
+  const triple = (k: string, old: Triple) => old.map((v, i) => num(`${k}.${i}`, v)) as Triple;
+  const all = (k: string) => formData.getAll(`예외.${k}`).map(clean);
+  const [pkg, day, price] = [all("pkg"), all("day"), all("price")];
+  const value = mergePrices({
+    ...Object.fromEntries(PKGS.map((p) => [p, triple(p, now[p])])),
+    시간당: Object.fromEntries(HOURLY.map((h) => [h, triple(`시간당.${h}`, now.시간당[h])])),
+    밤샘: num("밤샘", now.밤샘), 보증금: num("보증금", now.보증금), 기준인원: num("기준인원", now.기준인원), 인원추가: num("인원추가", now.인원추가), 정원: num("정원", now.정원),
+    예외: formData.has("예외") ? all("platform").map((platform, i) => ({ platform, pkg: pkg[i], day: Number(day[i]), price: Number(price[i].replace(/[^0-9]/g, "")) })) : now.예외,
+  });
   const { error } = await supabase.from("settings").upsert({ key: "prices", value, updated_at: new Date().toISOString() });
+  if (error) throw new Error(error.message);
+  revalidatePath("/info");
+}
+
+/** 이벤트 표 저장. 바로 전 내용은 따로 남겨 [바로 전으로 되돌리기]에 쓴다 */
+export async function saveEvents(events: PromoEvent[]) {
+  const value = parseEvents(events.map((e) => ({ ...e, name: clean(e.name), memo: clean(e.memo) })));
+  if (value.length !== events.length) throw new Error("이벤트 이름은 비울 수 없어요");
+  const supabase = await createClient();
+  const { data, error: readError } = await supabase.from("settings").select("value").eq("key", EVENTS_KEY).maybeSingle();
+  if (readError) throw new Error(readError.message);
+  const updated_at = new Date().toISOString();
+  const { error } = await supabase.from("settings").upsert([
+    { key: EVENTS_KEY, value, updated_at },
+    { key: EVENTS_PREV_KEY, value: parseEvents(data?.value), updated_at },
+  ]);
+  if (error) throw new Error(error.message);
+  revalidatePath("/info");
+}
+
+/** 플랫폼 글 한 칸 저장 (옛 글은 DB 트리거가 기록으로 남김). admin 표만 바뀌고 플랫폼에는 아직 안 나간다 */
+export async function savePlatformText(platform: string, field: string, body: string) {
+  if (!findField(platform, field)) throw new Error("모르는 칸이에요");
+  const supabase = await createClient();
+  const { error } = await supabase.from("platform_texts")
+    .upsert({ platform, field, body: clean(body), updated_at: new Date().toISOString() }, { onConflict: "platform,field" });
   if (error) throw new Error(error.message);
   revalidatePath("/info");
 }

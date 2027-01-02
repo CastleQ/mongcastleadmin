@@ -1,5 +1,5 @@
 import { packageTime, timeRange } from "@/lib/hours";
-import { DAYS, MAX_PEOPLE, PKGS, type Prices } from "@/lib/prices";
+import { DAYS, PKGS, type Prices } from "@/lib/prices";
 
 const won = (n: number) => n.toLocaleString("ko-KR");
 const DAY_LABEL = { 평일: "월~목", 금: "금 · 공휴일 전날", 주말: "토·일·공휴일" } as const;
@@ -29,7 +29,7 @@ export function GuidePrices({ prices }: { prices: Prices }) {
         <ul className="mt-3 space-y-1 text-sm text-zinc-600">
           <li>· 밤샘 옵션: 밤 패키지에 +{won(prices.밤샘)}원</li>
           <li>· 청소보증금 +{won(prices.보증금)}원 — 보증금 입금이 완료되어야 예약이 확정됩니다. 정상이용 확인 후 환급해드려요.</li>
-          <li>· 기준 {prices.기준인원}인, 초과 1인당 +{won(prices.인원추가)}원 (모든 패키지 동일, 최대 {MAX_PEOPLE}인까지)</li>
+          <li>· 기준 {prices.기준인원}인, 초과 1인당 +{won(prices.인원추가)}원 (모든 패키지 동일, 최대 {prices.정원}인까지)</li>
         </ul>
       </div>
     </section>
