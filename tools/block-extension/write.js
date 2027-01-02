@@ -3,7 +3,7 @@
 import { PAGES, readOne, settled } from "./read.js";
 import { Fail } from "./reasons.js";
 import { kakao } from "./space.js";
-import { withTab } from "./tabs.js";
+import { wait, withTab } from "./tabs.js";
 
 const pageOf = (key) => (/^(공간|한 줄|시설|예약)/.test(key) ? "공간" : `${key.split(" ")[0]} ${/(상품명|소개|최대인원)$/.test(key) ? "정보" : "가격"}`);
 
@@ -30,7 +30,10 @@ async function fill(items) {
     await bk.wait(500);
     await edit(p);
     [...p.querySelectorAll("a,button")].find((x) => bk.txt(x) === "저장")?.click();
-    if (!(await bk.until(() => !bk.all(".popup_wrap").some(bk.vis)))) stop("가격 창이 저장되지 않음");
+    const open = () => bk.all(".popup_wrap").filter(bk.vis);
+    // 패키지 창은 저장하면 "시간대를 바꿨으면 예외 날짜 가격을 새로 등록하라"는 안내가 늘 뜬다. 시간대는 바꾸지 않으니 [확인]만 누른다
+    const closed = () => { const note = open().find((x) => !x.querySelector("input") && /예외 날짜 가격/.test(bk.txt(x))); [...(note?.querySelectorAll("a,button") ?? [])].find((b) => bk.txt(b) === "확인")?.click(); return !open().length; };
+    if (!(await bk.until(closed, 10))) stop(`가격 창이 저장되지 않음: ${open().filter((x) => !x.querySelector("input")).map(bk.txt).join(" ").slice(0, 100)}`);
   };
   /** 번호 붙은 안내 줄: 다른 줄만 고치고, 모자라면 더하고, 남으면 뒤에서부터 지운다 */
   const lines = async (id, from, to) => {
@@ -73,7 +76,11 @@ async function fill(items) {
         const box = (p) => [...p.querySelectorAll("input")];
         await popup(b, (p) => box(p).length === 24 && bk.txt(p).includes(what) && box(p).some((i) => i.value), async (p) => {
           const a = from.split(","), z = to.split(",");
-          for (const [h, e] of box(p).entries()) await put(e, a[h], z[h], num);
+          if (box(p).some((e, h) => num(e.value) !== a[h] && num(e.value) !== z[h])) moved();
+          // 0시 칸을 바꾸면 아래 칸이 모두 같은 금액으로 채워진다 → 위에서부터 다 적고 마지막에 24칸을 함께 확인한다
+          for (let h = 0; h < 24; h++) { const e = box(p)[h]; if (num(e.value) !== z[h]) { e.focus(); bk.set(e, z[h]); e.blur(); if (!h) await bk.wait(400); } }
+          await bk.wait(400);
+          if (box(p).some((e, h) => num(e.value) !== z[h])) stop("입력한 값이 화면과 다름");
         });
       } else stop("모르는 칸");
     }
@@ -95,6 +102,7 @@ const writeOne = ([, url, mark], items) => withTab(url, async (run, press) => {
   await press(() => { const b = bk.all("a,button").filter((x) => bk.vis(x) && !x.closest(".popup_wrap") && bk.txt(x) === "저장").at(-1); b?.click(); return !!b; }, "[저장]을 찾지 못함");
   const asked = await run(() => globalThis.bk?.all(".popup_wrap,[role=dialog]").filter(bk.vis).map(bk.txt).join(" ").slice(0, 200));
   if (asked) throw new Fail("dialog", `저장한 뒤 창이 떴어요: ${asked}`);
+  await wait(5000); // 저장이 10초 가까이 걸리는 화면이 있다. 일찍 닫거나 다시 읽으면 옛 값이 보인다
 });
 
 /** 고른 것들 → { pages: 저장한 뒤 새로 읽은 화면, fails: { 칸: 까닭 } }. 로그인·경고면 남은 화면은 하지 않는다 */
