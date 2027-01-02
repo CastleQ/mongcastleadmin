@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth";
 import { parseStatus, REQUEST_KEY, STATUS_KEY } from "@/lib/block-run";
 import { loadMatch, saveMark } from "@/lib/calendar-match";
 import { blockHours } from "@/lib/platform-blocks";
+import { READ_REQUEST_KEY } from "@/lib/platform-compare";
 import { createClient } from "@/lib/supabase/server";
 
 // 달력 맞추기 확장프로그램(tools/block-extension)이 쓰는 통로. 로그인 쿠키 + RLS로 관리자만
@@ -21,7 +22,7 @@ export async function GET() {
   });
 }
 
-/** 1분 신호: 상태를 저장하고, [예약 막기]를 누른 시각을 돌려준다 */
+/** 1분 신호: 상태를 저장하고, [예약 막기](request)와 [플랫폼과 비교하기](read)를 누른 시각을 돌려준다 */
 export async function POST(req: Request) {
   const no = await denied();
   if (no) return no;
@@ -32,9 +33,10 @@ export async function POST(req: Request) {
   if (!status) return fail("잘못된 상태", 400);
   const supabase = await createClient();
   const { error } = await supabase.from("settings").upsert({ key: STATUS_KEY, value: status, updated_at: now });
-  const { data, error: readError } = await supabase.from("settings").select("value").eq("key", REQUEST_KEY).maybeSingle();
+  const { data, error: readError } = await supabase.from("settings").select("key,value").in("key", [REQUEST_KEY, READ_REQUEST_KEY]);
   if (error || readError) return fail((error ?? readError)?.message ?? "저장 실패", 500);
-  return NextResponse.json({ request: (data?.value as { at?: string } | undefined)?.at ?? null });
+  const at = (key: string) => (data?.find((r) => r.key === key)?.value as { at?: string } | undefined)?.at ?? null;
+  return NextResponse.json({ request: at(REQUEST_KEY), read: at(READ_REQUEST_KEY) });
 }
 
 /** 막은 칸 기록 */

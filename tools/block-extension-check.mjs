@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { createServer } from "node:https";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -37,6 +37,10 @@ const naverPage = ({ product, now, booked, shift, extra, save }) => `<body>${ext
 <div><span>예약상태</span><div><button id=s onclick="setTimeout(()=>l.hidden=false,400)">${now}</button><ul id=l hidden>${["예약가능", "예약불가"].map((o) => `<li><a onclick="s.textContent='${o}';l.hidden=true">${o}</a></li>`).join("")}</ul></div></div>
 <div>예약현황 <span>${booked}</span> / <span>1</span></div><button onclick="${save || `fetch('/save?p=${product}&s='+encodeURIComponent(s.textContent))`}">설정변경</button></aside><script>setTimeout(()=>a.hidden=false,1500)</script></body>`;
 
+/** 가짜 수정 화면: 저장·지우기를 누르면 기록에 남는다. 시간당 가격은 요일 창을 열어야 보인다 */
+const editPage = (path) => `<body>${["예약 시 주의사항", "최대 수용인원", "추가인원 요금 설정", "옵션수량", "찾아오는 길 설명", "반려동물 동반이", "이용가능 연령을", "예매 수량", "추가 옵션을 선택하세요"].map((x) => `<p>${x}</p>`).join("")}
+<input id=space_name value="${path}"><a onclick="fetch('/save?p=저장')">저장</a>${path.endsWith("/time") ? ["월", "화", "수", "목", "금", "토", "일"].map((d) => d + "요일").concat("공휴일").map((d, i) => `<div><span>${d}</span><div><a onclick="t.textContent='${d}';document.querySelectorAll('#w input').forEach((x,h)=>x.value=h+${i}*100+' 원');w.hidden=false">수정하기</a></div></div>`).join("") + `<div class=popup_wrap id=w hidden><b id=t></b>${"<input>".repeat(24)}<a onclick="fetch('/save?p=창저장')">저장</a><a class=btn_pop_close onclick="w.hidden=true">레이어팝업닫기</a></div>` : ""}`;
+
 /** cells = admin이 알려 주는 칸 [플랫폼, 상품, 시간, 예약으로 참] · naver = 상품별 [상태, 예약 수] · play = 누른 뒤 더 할 일 */
 async function scenario({ cells = [], naver = {}, shift = 0, extra = "", save = "", broken = false, list = [], kakao = "", adminOut = false, putFails = false, auto = false, setup = "", worker = "", play }, port) {
   const st = { naver: Object.fromEntries(Object.values(NV).map((p) => [p, naver[p] ?? ["예약가능", 0]])), log: [], marks: [], beats: [], request: null, visits: 0, out: !!kakao, list: list.map(([p, m, s, e, n]) => ({ d: "2027-3-10", p, m, s, e, n })) };
@@ -48,14 +52,18 @@ async function scenario({ cells = [], naver = {}, shift = 0, extra = "", save = 
       if (adminOut) return go("/login");
       let b = ""; for await (const x of q) b += x;
       r.setHeader("content-type", "application/json");
-      if (q.method === "POST") { st.beats.push(JSON.parse(b)); return r.end(JSON.stringify({ request: st.request })); }
+      if (q.method === "POST") { st.beats.push(JSON.parse(b)); return r.end(JSON.stringify({ request: st.request, read: st.ask ?? null })); }
       if (q.method === "PUT") { if (putFails && !st.fixed) { r.statusCode = 400; return r.end("{}"); } const x = JSON.parse(b); st.marks.push([x.platform, x.product, x.hours, x.blocked_by].filter(Boolean).join(" ")); return r.end("{}"); }
       return r.end(JSON.stringify({ cells: cells.filter(([p, x]) => !st.marks.some((m) => m.startsWith(`${p} ${x}`))).map(([platform, product, hours = "", filled = false]) => ({ date: "2027-03-10", platform, product, hours, filled, ids: [77] })) }));
     }
+    if (u.pathname === "/api/platform-read") { let b = ""; for await (const x of q) b += x; (st.sent ??= []).push(JSON.parse(b)); return r.end("{}"); }
     if (u.pathname === "/favicon.ico") return r.end("");
     if (u.pathname === "/save") { st.log.push(`${g("p")} ${g("s")}`); if (!broken) st.naver[g("p")][0] = g("s"); return r.end("ok"); }
     if (u.pathname === "/list") { await W(1200); return r.end(JSON.stringify(st.list.filter((x) => x.p === SC[g("p")]))); }
     if (u.pathname === "/add") { st.log.push(`${SC[g("p")]} ${g("d")} ${g("s")}~${g("e")} ${g("n")} ${g("memo").replace(/\d{4}-\d\d-\d\d /, "")}`); if (!broken) st.list.push({ p: SC[g("p")], d: g("d"), m: "추", s: g("s"), e: g("e"), n: g("n") }); return r.end("ok"); }
+    if (/^\/bizes\/(place\/|\d+\/biz-items\/)|^\/space\//.test(u.pathname) && !(st.out && host === "partner.spacecloud.kr")) { (st.seen ??= []).push(u.pathname); return r.end(editPage(u.pathname)); }
+    if (host === "new.smartplace.naver.com") return r.end(`<h2>업체명</h2><input id=nm maxlength=30 value="몽캐슬"><input type=password value=secret1><textarea>문의 010-0000-0000, 출입 비밀번호는 0000* 입니다. 2027-01-02부터</textarea><input type=radio checked style="opacity:0">${u.pathname === "/item" ? "<iframe src=https://partner.booking.naver.com/edit></iframe>" : ""}<button onclick="fetch('/save?s=x')">저장</button>`);
+    if (u.pathname === "/edit") return r.end("낮타임 <input name=price value=50000>");
     if (host === "partner.booking.naver.com") { st.visits++; const product = NV[g("bizItemId")]; return r.end(naverPage({ product, now: st.naver[product][0], booked: st.naver[product][1], shift, extra, save })); }
     if (host === "accounts.kakao.com") { st.log.push("카카오"); if (kakao === "stuck") return r.end("비밀번호 <input type=password><button>로그인</button>"); st.out = false; return go("https://partner.spacecloud.kr/home"); }
     if (host === "partner.spacecloud.kr") {
@@ -71,6 +79,7 @@ async function scenario({ cells = [], naver = {}, shift = 0, extra = "", save = 
   const api = async (x, method = "GET") => (await fetch(`http://127.0.0.1:${port}/json${x}`, { method })).json();
   const link = async (u) => { const s = new WebSocket(u); await new Promise((ok) => (s.onopen = ok)); let id = 0; const P = new Map(); s.onmessage = (e) => { const m = JSON.parse(e.data); P.get(m.id)?.(m.result); }; return (method, params = {}) => new Promise((ok) => { P.set(++id, ok); s.send(JSON.stringify({ id, method, params })); }); };
   for (let i = 0; i < 40 && !(await api("/list").catch(() => [])).some((t) => t.url === `chrome-extension://${ID}/background.js`); i++) await W(500);
+  await (await link((await api("/version")).webSocketDebuggerUrl))("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: pem }); // 진짜 다운로드 폴더에 남기지 않는다
   const pop = await link((await api(`/new?chrome-extension://${ID}/popup.html`, "PUT")).webSocketDebuggerUrl);
   const ev = async (x) => (await pop("Runtime.evaluate", { expression: x, returnByValue: true, awaitPromise: true })).result?.value;
   await W(800);
@@ -141,6 +150,19 @@ const cases = [
   ["탭: 끄는 동안엔 기다렸다가 이어서 막고, 일하던 탭도 닫음", { cells: [[N, "낮타임"], [N, "밤타임"], [S, "낮타임"]], worker: drag(4) }, (r) => r.log.length === 3 && r.marks.length === 3 && !r.codes],
   ["탭: 1분 넘게 못 열면 칸마다가 아니라 한 번만 알림", { cells: [[N, "낮타임"], [N, "밤타임"]], worker: drag(1e9) }, (r) => still(r) && r.codes === "drag"],
   ["간격: 수동이면 저절로 안 하고, 고르면 다음 시각이 바뀜", { cells: [[N, "낮타임"]], auto: true, setup: "chrome.storage.local.set({ every: 'manual', mem: { last: 1 } })", play: async ({ st, ev, until }) => { await until(() => st.beats.length > 1, 100); const quiet = !st.visits && st.beats.every((b) => b.next === null), said = await ev("document.getElementById('next').textContent"); await ev("(() => { const e = document.getElementById('every'); e.value = '30'; e.dispatchEvent(new Event('change')); })()"); await until((s) => !s.busy && s.mem.last > 1, 100); return quiet && said.includes("누를 때만"); } }, (r) => r.played && r.log.length === 1 && r.every.includes("다음 자동막기: ") && Math.abs(Date.parse(r.beats.at(-1).next) - r.mem.last - 30 * 60_000) < 1000],
+  ["화면 읽기: 열린 수정 화면만 안쪽 틀까지 읽고, 번호는 가리고, 아무것도 누르지 않음", { play: async ({ ev, st }) => {
+    await ev("(async () => { for (const p of ['info', 'item', 'customer/list']) await chrome.tabs.create({ url: 'https://new.smartplace.naver.com/' + p, active: false }); })()"); await W(3000);
+    const r = await ev("import('./naver-read.js').then((m) => m.readNaver())"); st.read = r;
+    await ev("document.getElementById('read').click()"); await W(2500); st.said = await ev("document.getElementById('readout').textContent");
+    const file = join(pem, "몽캐슬-네이버-읽기.txt");
+    return existsSync(file) && readFileSync(file, "utf8").includes("name=price] 50000") && r.done === 2 && r.skipped === 1 && !r.failed && ["최대=30] 몽캐슬", "name=price] 50000", "켜짐", "2027-01-02부터"].every((x) => r.text.includes(x)) && !/010-|0000\*|secret1/.test(r.text) && st.said.includes("화면 2개를") && st.said.includes("1개는 건너뛰"); } }, (r) => r.played && still(r), 3],
+  ["비교 읽기: admin이 부탁하면 수정 화면을 모두 읽어 보내고, 저장은 누르지 않고, 두 번 하지 않음", { auto: true, setup: "chrome.storage.local.set({ every: 'manual', mem: { last: 1 } })", play: async ({ st, until }) => {
+    st.ask = "2027-01-05T03:00:00.000Z"; await until(() => st.sent?.length === 2, 280); const n = st.beats.length; await until(() => st.beats.length > n + 1, 130);
+    const [b, a] = st.sent, hours = a.pages["시간당 가격"]?.hours ?? {};
+    return a.platform === S && b.platform === N && !a.stop && !b.stop && Object.keys(a.pages).length === 10 && Object.keys(b.pages).length === 11 && st.seen.length === 21
+      && Object.keys(hours).length === 8 && hours.공휴일[23] === "723 원" && a.pages.공간.fields[0].value === "/space/basic_info" && st.beats.some((x) => x.note.endsWith("읽는 중")); } }, (r) => r.played && still(r)],
+  ["비교 읽기: 로그인이 풀린 플랫폼은 멈춘 까닭을 보내고 다른 플랫폼은 읽음", { auto: true, kakao: "stuck", setup: "chrome.storage.local.set({ every: 'manual', mem: { last: 1 } })", play: async ({ st, until }) => {
+    st.ask = "2027-01-05T03:00:00.000Z"; return await until(() => st.sent?.length === 2, 280) && /로그인/.test(st.sent[1].stop) && !Object.keys(st.sent[1].pages).length && !st.sent[0].stop; } }, (r) => r.played && same(r.log, ["카카오"])],
   ["네이버: 확인 창이 뜨면 취소하고 멈춤", { cells: [[N, "낮타임"]], save: "if(confirm('정말?'))fetch('/save?s=x')" }, (r) => still(r) && r.codes === "dialog" && Object.values(r.mem.fails)[0].detail.includes("정말?")],
   ["네이버: 저장이 안 먹으면 기록하지 않고 멈춤", { cells: [[N, "낮타임"]], broken: true }, (r) => r.log.length === 1 && !r.marks.length && r.codes === "notsaved"],
   ["저절로: 버튼 없이 시작해 막고, 자정까진 쉬고, admin 버튼을 누르면 또 함", { cells: [[N, "낮타임"]], auto: true, play: async ({ st, until }) => { const n = st.beats.length, v = st.visits; await until(() => st.beats.length > n, 70); const quiet = st.visits === v && !st.beats.slice(n).some((b) => b.state === "작업 중"); st.request = "2027-01-05T03:00:00.000Z"; return quiet && until((s) => s.mem?.handled === st.request && !s.busy, 80); } }, (r) => r.log.length === 1 && same(r.marks, ["네이버 낮타임 AI"]) && r.played && r.beats[0].state === "대기"],

@@ -53,7 +53,7 @@ const uncovered = (need, list) => {
 
 /** 로그인이 자주 풀린다 → 사장님 요청(2026-12-30)으로 [카카오로 호스트 로그인] 버튼 하나만 대신 누른다.
  *  카카오가 비밀번호·동의·확인을 물으면 아무것도 누르지 않고 사장님께 넘긴다. 돌아오면 true */
-async function kakao() {
+export async function kakao() {
   const id = await open("https://partner.spacecloud.kr/auth/login");
   const at = async () => { const u = (await chrome.tabs.get(id)).url; return u ? new URL(u) : null; }; // 카카오 화면의 주소는 안 보인다(null)
   const back = async () => { const u = await at(); return u?.origin === "https://partner.spacecloud.kr" && !u.pathname.startsWith("/auth/"); };
