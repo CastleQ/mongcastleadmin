@@ -34,7 +34,7 @@ export async function PlatformTexts({ platform, prices, events, today }: Props) 
       </nav>
       <PlatformDiff platform={platform} prices={prices} texts={rows} tokens={tokens} today={today} />
       {notice || <>
-      <p className="mb-3 text-sm text-zinc-600">여기서 저장해도 {platform}에는 아직 나가지 않아요. 칸을 누르면 고칠 수 있어요.</p>
+      <p className="mb-3 text-sm text-zinc-600">여기서 저장해도 {platform}에는 바로 나가지 않아요.{platform === "스페이스클라우드" && " 저장한 뒤 위의 '다른 곳' 목록에서 골라 적용해야 나가요."} 칸을 누르면 고칠 수 있어요.</p>
       <details className="mb-4 rounded border border-zinc-200 text-sm">
         <summary className="cursor-pointer select-none px-3 py-2 text-zinc-600">글에 쓸 수 있는 자리표와 지금 값</summary>
         <ul className="grid gap-x-6 gap-y-1 border-t border-zinc-200 px-3 py-2 sm:grid-cols-2">

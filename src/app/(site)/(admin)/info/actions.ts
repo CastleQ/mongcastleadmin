@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { HOURLY, PKGS, mergePrices, type Triple } from "@/lib/prices";
-import { READ_REQUEST_KEY } from "@/lib/platform-compare";
+import { READ_REQUEST_KEY, readKey, type PlatformRead } from "@/lib/platform-compare";
+import type { Platform } from "@/lib/platform-blocks";
+import { isWaiting, makeJob, pushJob, undoJob, WRITES_KEY, type WriteJob } from "@/lib/platform-write";
 import { EVENTS_KEY, EVENTS_PREV_KEY, findField, parseEvents, type PromoEvent } from "@/lib/platform-texts";
 
 const clean = (s: FormDataEntryValue | string | null) => (typeof s === "string" ? s.replace(/\r\n/g, "\n").trim() : "");
@@ -16,6 +18,36 @@ export async function requestRead() {
   const { error } = await supabase.from("settings").upsert({ key: READ_REQUEST_KEY, value: { at: now }, updated_at: now });
   if (error) throw new Error(error.message);
   revalidatePath("/info");
+}
+
+/** 일감을 맨 앞에 넣는다. 확장프로그램이 1분 안에 보고 시작한다 */
+async function addJob(make: (jobs: WriteJob[], at: string, values: (p: Platform) => Record<string, string>) => WriteJob) {
+  const supabase = await createClient(), at = new Date().toISOString();
+  const keys = { 네이버: readKey("네이버"), 스페이스클라우드: readKey("스페이스클라우드") };
+  const { data, error } = await supabase.from("settings").select("key,value").in("key", [WRITES_KEY, ...Object.values(keys)]);
+  if (error) throw new Error(error.message);
+  const value = (key: string) => data.find((r) => r.key === key)?.value;
+  const jobs = (value(WRITES_KEY) ?? []) as WriteJob[];
+  if (isWaiting(jobs[0], Date.now())) throw new Error("앞서 누른 것을 아직 적용하고 있어요.");
+  const job = make(jobs, at, (p) => (value(keys[p]) as PlatformRead | undefined)?.values ?? {});
+  const saved = await supabase.from("settings").upsert({ key: WRITES_KEY, value: pushJob(jobs, job), updated_at: at });
+  if (saved.error) throw new Error(saved.error.message);
+  revalidatePath("/info");
+}
+
+/** [고른 N개 적용하기]. pick 에는 사장님이 화면에서 본 바꿀 내용이 그대로 들어 있다 */
+export async function requestWrite(platform: string, form: FormData) {
+  const picks = form.getAll("pick").map((v) => JSON.parse(String(v)) as Record<string, string>);
+  await addJob((_, at, values) => makeJob(platform as Platform, values(platform as Platform), picks, at));
+}
+
+/** 그때 바꾼 칸을 바꾸기 전 값으로 */
+export async function undoWrite(id: string) {
+  await addJob((jobs, at) => {
+    const job = jobs.find((j) => j.at === id && j.done);
+    if (!job) throw new Error("되돌릴 기록이 없어요.");
+    return undoJob(job, at);
+  });
 }
 
 /** 섹션 저장 (기록은 DB 트리거가 자동으로 남김) */

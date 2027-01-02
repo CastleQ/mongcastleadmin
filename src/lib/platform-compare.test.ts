@@ -45,6 +45,13 @@ test("스페이스클라우드: 요일·시간당 가격, 인원, 번호 붙은 
     "시설 안내: 최대 22명 → 최대 25명",
   ]);
   assert.ok(unread.includes("시간당 금 낮(4~17시)"));
+  // 고칠 값: 요일마다 한 칸, 시간당은 바꿀 시간만, 안내는 줄 그대로
+  assert.deepEqual(diffs[0].set, { "밤타임 토요일": "180000", "밤타임 일요일": "180000", "밤타임 공휴일": "180000" });
+  assert.equal(diffs[1].set?.["시간당 월요일"], [...Array(24)].map((_, h) => (h >= 4 && h < 17 ? "" : "16000")).join(","));
+  assert.deepEqual(diffs[4].set, { "시설 안내": "최대 25명\n단독 화장실" });
+  const cheap = compare("스페이스클라우드", { ...v, "밤타임 금요일": "20000" }, admin()).diffs.find((d) => d.name === "밤타임 금");
+  assert.match(cheap?.note ?? "", /차이가 커요/);
+  assert.equal(compare("스페이스클라우드", v, admin([text("스페이스클라우드", "시설 안내", "가\n" + " ".repeat(30) + "나")])).diffs.find((d) => d.name === "시설 안내")?.set, undefined); // 빈칸이 섞인 글은 못 나간다
 });
 
 test("글은 줄바꿈 없이 읽혀도 달라진 줄만 남긴다", () => {
