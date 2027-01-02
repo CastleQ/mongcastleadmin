@@ -41,8 +41,25 @@ const naverPage = ({ product, now, booked, shift, extra, save }) => `<body>${ext
 const editPage = (path) => `<body>${["예약 시 주의사항", "최대 수용인원", "추가인원 요금 설정", "옵션수량", "찾아오는 길 설명", "반려동물 동반이", "이용가능 연령을", "예매 수량", "추가 옵션을 선택하세요"].map((x) => `<p>${x}</p>`).join("")}
 <input id=space_name value="${path}"><a onclick="fetch('/save?p=저장')">저장</a>${path.endsWith("/time") ? ["월", "화", "수", "목", "금", "토", "일"].map((d) => d + "요일").concat("공휴일").map((d, i) => `<div><span>${d}</span><div><a onclick="t.textContent='${d}';document.querySelectorAll('#w input').forEach((x,h)=>x.value=h+${i}*100+' 원');w.hidden=false">수정하기</a></div></div>`).join("") + `<div class=popup_wrap id=w hidden><b id=t></b>${"<input>".repeat(24)}<a onclick="fetch('/save?p=창저장')">저장</a><a class=btn_pop_close onclick="w.hidden=true">레이어팝업닫기</a></div>` : ""}`;
 
+/** 고칠 수 있는 가짜 스페이스클라우드 수정 화면. 진짜처럼 창의 [저장]은 화면에만 넣고, 맨 아래 [저장]을 눌러야 sc 에 남는다 */
+const EN = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "holiday"], KO = ["월", "화", "수", "목", "금", "토", "일"].map((d) => d + "요일").concat("공휴일");
+const startSc = () => ({ space_name: "옛 이름", space_intro: "옛 소개", space_text: "옛 글\n둘째 줄", guide: ["최대 22명", "단독 화장실", "지울 줄"], caution: ["보증금"], prdNm: "낮타임 예약하기", tel: "22", week: [40, 40, 40, 40, 40, 110, 110, 110].map((n) => n * 1000), person: "10000", hours: KO.map(() => [...Array(24)].map((_, h) => (h >= 4 && h < 17 ? 6000 : 20000))) });
+const spaceEdit = (path, sc, ask) => `<body><p>예약 시 주의사항</p><p>최대 수용인원</p><p>추가인원 요금 설정</p><main></main><a onclick="${ask || "send()"}">저장</a><script>
+const S=${JSON.stringify(sc)},EN=${JSON.stringify(EN)},KO=${JSON.stringify(KO)},M=document.querySelector("main"),won=n=>(+String(n).replace(/\\D/g,"")).toLocaleString("ko-KR")+" 원",num=v=>+v.replace(/\\D/g,"");
+const send=()=>fetch("/scsave",{method:"POST",body:JSON.stringify(S)});
+const f=(tag,id,k,more="")=>{M.insertAdjacentHTML("beforeend","<p><"+tag+" id="+id+" "+more+"></"+tag+"></p>");const e=M.lastElementChild.firstElementChild;e.value=S[k];e.addEventListener("input",()=>S[k]=e.value)};
+function list(id,item,k){const d=document.createElement("div");M.append(d);const draw=(on=-1)=>{d.innerHTML="<div><input id="+id+" maxlength=100><button>추가</button></div>"+S[k].map((t,i)=>i===on?"<div><div>"+(i+1)+".<input id="+item+" maxlength=100></div><div><button>저장</button><button>삭제</button></div></div>":"<div><div>"+(i+1)+"."+t+"</div><div><button>수정</button><button>삭제</button></div></div>").join("");
+ if(on>=0)d.querySelector("#"+item).value=S[k][on];d.querySelectorAll("button").forEach(b=>b.onclick=()=>{const i=[...d.children].indexOf(b.parentElement.parentElement)-1;if(b.textContent==="추가")S[k].push(d.querySelector("#"+id).value);if(b.textContent==="삭제")S[k].splice(i,1);if(b.textContent==="저장")S[k][i]=d.querySelector("#"+item).value;draw(b.textContent==="수정"?i:-1)})};draw()}
+function pop(body,ok){const w=document.createElement("div");w.className="popup_wrap";w.innerHTML=body+"<a class=ok>저장</a><a class=btn_pop_close>레이어팝업닫기</a>";document.body.append(w);w.querySelectorAll("input").forEach(e=>e.addEventListener("input",()=>{e.value=won(e.value)}));w.querySelector(".ok").onclick=()=>{ok(w);w.remove()};w.querySelector(".btn_pop_close").onclick=()=>w.remove()}
+const person=()=>{M.insertAdjacentHTML("beforeend","<p><input type=number id=exc_person value=10><input id=exc_person></p>");const e=M.lastElementChild.lastElementChild;e.value=S.person;e.addEventListener("input",()=>S.person=e.value)};
+if("${path}".endsWith("/space/basic_info")){f("input","space_name","space_name","maxlength=18");f("input","space_intro","space_intro","maxlength=27");f("textarea","space_text","space_text","maxlength=500");list("space_guide","space_guide_item","guide");list("space_rsv_caution","space_caution_item","caution")}
+else if("${path}".endsWith("/basic_info")){f("input","prdNm","prdNm","maxlength=17");f("textarea","space_text","space_text");M.insertAdjacentHTML("beforeend","<input type=tel><input type=tel><input type=tel>");f("input","t4","tel","type=tel")}
+else if("${path}".endsWith("/time")){M.insertAdjacentHTML("beforeend",KO.map((d,i)=>"<div><span>"+d+"</span><div><a data-i="+i+">수정하기</a></div></div>").join(""));M.querySelectorAll("a").forEach(a=>a.onclick=()=>setTimeout(()=>pop("<b>"+KO[a.dataset.i]+"</b>"+S.hours[a.dataset.i].map(n=>'<input value="'+won(n)+'">').join(""),w=>{S.hours[a.dataset.i]=[...w.querySelectorAll("input")].map(e=>num(e.value))}),300));person()}
+else{const draw=()=>{M.innerHTML="<a>수정</a><a>삭제</a>"+EN.map((d,i)=>"<input readonly id=PkgUit_0_pkg_lb_"+d+' value="'+won(S.week[i])+'">').join("");M.querySelector("a").onclick=()=>setTimeout(()=>pop("<input id=pop_specific_time_name value=낮타임>"+EN.map((d,i)=>"<input id=popup_default_pkg_lb_"+d+' value="'+won(S.week[i])+'">').join(""),w=>{S.week=EN.map(d=>num(w.querySelector("#popup_default_pkg_lb_"+d).value));draw()}),300);person()};draw()}
+</script>`;
+
 /** cells = admin이 알려 주는 칸 [플랫폼, 상품, 시간, 예약으로 참] · naver = 상품별 [상태, 예약 수] · play = 누른 뒤 더 할 일 */
-async function scenario({ cells = [], naver = {}, shift = 0, extra = "", save = "", broken = false, list = [], kakao = "", adminOut = false, putFails = false, auto = false, setup = "", worker = "", play }, port) {
+async function scenario({ cells = [], naver = {}, shift = 0, extra = "", save = "", broken = false, list = [], kakao = "", adminOut = false, putFails = false, auto = false, setup = "", worker = "", sc = null, ask = "", play }, port) {
   const st = { naver: Object.fromEntries(Object.values(NV).map((p) => [p, naver[p] ?? ["예약가능", 0]])), log: [], marks: [], beats: [], request: null, visits: 0, out: !!kakao, list: list.map(([p, m, s, e, n]) => ({ d: "2027-3-10", p, m, s, e, n })) };
   const srv = createServer({ key: readFileSync(join(pem, "k")), cert: readFileSync(join(pem, "c")) }, async (q, r) => {
     const host = q.headers.host, u = new URL(q.url, `https://${host}`), g = (k) => u.searchParams.get(k);
@@ -52,11 +69,14 @@ async function scenario({ cells = [], naver = {}, shift = 0, extra = "", save = 
       if (adminOut) return go("/login");
       let b = ""; for await (const x of q) b += x;
       r.setHeader("content-type", "application/json");
-      if (q.method === "POST") { st.beats.push(JSON.parse(b)); return r.end(JSON.stringify({ request: st.request, read: st.ask ?? null })); }
+      if (q.method === "POST") { st.beats.push(JSON.parse(b)); return r.end(JSON.stringify({ request: st.request, read: st.ask ?? null, write: st.job ?? null })); }
       if (q.method === "PUT") { if (putFails && !st.fixed) { r.statusCode = 400; return r.end("{}"); } const x = JSON.parse(b); st.marks.push([x.platform, x.product, x.hours, x.blocked_by].filter(Boolean).join(" ")); return r.end("{}"); }
       return r.end(JSON.stringify({ cells: cells.filter(([p, x]) => !st.marks.some((m) => m.startsWith(`${p} ${x}`))).map(([platform, product, hours = "", filled = false]) => ({ date: "2027-03-10", platform, product, hours, filled, ids: [77] })) }));
     }
     if (u.pathname === "/api/platform-read") { let b = ""; for await (const x of q) b += x; (st.sent ??= []).push(JSON.parse(b)); return r.end("{}"); }
+    if (u.pathname === "/api/platform-write") { let b = ""; for await (const x of q) b += x; (st.wrote ??= []).push(JSON.parse(b)); return r.end("{}"); }
+    if (u.pathname === "/scsave") { let b = ""; for await (const x of q) b += x; (st.saves ??= []).push(JSON.parse(b)); Object.assign(sc, JSON.parse(b)); st.sc = sc; return r.end("ok"); }
+    if (sc && /^\/space\//.test(u.pathname) && !st.out) return r.end(spaceEdit(u.pathname, sc, ask));
     if (u.pathname === "/favicon.ico") return r.end("");
     if (u.pathname === "/save") { st.log.push(`${g("p")} ${g("s")}`); if (!broken) st.naver[g("p")][0] = g("s"); return r.end("ok"); }
     if (u.pathname === "/list") { await W(1200); return r.end(JSON.stringify(st.list.filter((x) => x.p === SC[g("p")]))); }
@@ -120,6 +140,7 @@ const [N, S] = ["네이버", "스페이스클라우드"];
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const still = (r) => !r.log.length && !r.marks.length;
 const day = [[S, "낮타임"]];
+const MANUAL = "chrome.storage.local.set({ every: 'manual', mem: { last: 1 } })";
 /** 탭 열기·닫기를 n번씩 거절하는 웨일 흉내 (탭을 끌고 있을 때) */
 const drag = (n) => `for (const k of ["create", "remove"]) { const real = chrome.tabs[k].bind(chrome.tabs); let left = ${n}; chrome.tabs[k] = (...a) => left-- > 0 ? Promise.reject(new Error("Tabs cannot be edited right now (user may be dragging a tab).")) : real(...a); }`;
 // 간격 계산과 추천 규칙
@@ -163,6 +184,22 @@ const cases = [
       && Object.keys(hours).length === 8 && hours.공휴일[23] === "723 원" && a.pages.공간.fields[0].value === "/space/basic_info" && st.beats.some((x) => x.note.endsWith("읽는 중")); } }, (r) => r.played && still(r)],
   ["비교 읽기: 로그인이 풀린 플랫폼은 멈춘 까닭을 보내고 다른 플랫폼은 읽음", { auto: true, kakao: "stuck", setup: "chrome.storage.local.set({ every: 'manual', mem: { last: 1 } })", play: async ({ st, until }) => {
     st.ask = "2027-01-05T03:00:00.000Z"; return await until(() => st.sent?.length === 2, 280) && /로그인/.test(st.sent[1].stop) && !Object.keys(st.sent[1].pages).length && !st.sent[0].stop; } }, (r) => r.played && same(r.log, ["카카오"])],
+  ["고치기: 고른 칸만 바꿔 저장하고, 새로 읽은 화면을 보내고, 두 번 하지 않음", { auto: true, sc: startSc(), setup: MANUAL, play: async ({ st, until }) => {
+    const h = (d, n) => [...Array(24)].map((_, i) => (i >= 4 && i < 17 ? d : n)).join(",");
+    st.job = { at: "2027-01-05T03:00:00.000Z", items: [["공간명", "옛 이름", "새 이름"], ["공간 소개", "옛 글\n둘째 줄", "새 글\n둘째 줄"], ["시설 안내", "최대 22명\n단독 화장실\n지울 줄", "최대 25명\n단독 화장실"], ["예약 시 주의사항", "보증금", "보증금 5만원\n금연"],
+      ["낮타임 최대인원", "22", "25"], ["낮타임 토요일", "110000", "120000"], ["낮타임 추가요금", "10000", "5000"], ["시간당 월요일", h(6000, 20000), h(6000, 16000)], ["시간당 공휴일", h(6000, 20000), h(7000, 20000)]].map(([key, from, to]) => ({ key, from, to })) };
+    if (!(await until(() => st.wrote?.length, 280))) return false; const n = st.beats.length; await until(() => st.beats.length > n + 1, 130);
+    const { pages, fails } = st.wrote[0], now = startSc();
+    now.hours[0] = h(6000, 16000).split(",").map(Number); now.hours[7] = h(7000, 20000).split(",").map(Number); now.week[5] = 120000;
+    Object.assign(now, { space_name: "새 이름", space_text: "새 글\n둘째 줄", guide: ["최대 25명", "단독 화장실"], caution: ["보증금 5만원", "금연"], tel: "25", person: "5000" });
+    return same(st.sc, now) && st.saves.length === 4 && st.wrote.length === 1 && !Object.keys(fails).length && same(Object.keys(pages).sort(), ["공간", "낮타임 가격", "낮타임 정보", "시간당 가격"]) && pages["시간당 가격"].hours.월요일[0] === "16,000 원"; } }, (r) => r.played && still(r)],
+  ["고치기: 그 사이 내용이 바뀌었거나 한도를 넘으면 그 화면은 저장하지 않고 까닭을 보냄", { auto: true, sc: startSc(), setup: MANUAL, play: async ({ st, until }) => {
+    st.job = { at: "2027-01-05T03:00:00.000Z", items: [{ key: "한 줄 소개", from: "사장님이 본 소개", to: "새 소개" }, { key: "낮타임 상품명", from: "낮타임 예약하기", to: "가".repeat(18) }, { key: "낮타임 토요일", from: "110000", to: "120000" }] };
+    if (!(await until(() => st.wrote?.length, 280))) return false; const { fails, pages } = st.wrote[0];
+    return st.saves.length === 1 && st.sc.week[5] === 120000 && /바뀌어/.test(fails["한 줄 소개"]) && /17자/.test(fails["낮타임 상품명"]) && Object.keys(fails).length === 2 && pages.공간.fields[1].value === "옛 소개"; } }, (r) => r.played],
+  ["고치기: 저장할 때 확인 창이 뜨면 취소하고 그 말을 보냄", { auto: true, sc: startSc(), ask: "if(confirm('검수를 다시 받을까요?'))send()", setup: MANUAL, play: async ({ st, until }) => {
+    st.job = { at: "2027-01-05T03:00:00.000Z", items: [{ key: "공간명", from: "옛 이름", to: "새 이름" }] };
+    return await until(() => st.wrote?.length, 200) && !st.saves && st.wrote[0].fails.공간명.includes("검수를 다시"); } }, (r) => r.played],
   ["네이버: 확인 창이 뜨면 취소하고 멈춤", { cells: [[N, "낮타임"]], save: "if(confirm('정말?'))fetch('/save?s=x')" }, (r) => still(r) && r.codes === "dialog" && Object.values(r.mem.fails)[0].detail.includes("정말?")],
   ["네이버: 저장이 안 먹으면 기록하지 않고 멈춤", { cells: [[N, "낮타임"]], broken: true }, (r) => r.log.length === 1 && !r.marks.length && r.codes === "notsaved"],
   ["저절로: 버튼 없이 시작해 막고, 자정까진 쉬고, admin 버튼을 누르면 또 함", { cells: [[N, "낮타임"]], auto: true, play: async ({ st, until }) => { const n = st.beats.length, v = st.visits; await until(() => st.beats.length > n, 70); const quiet = st.visits === v && !st.beats.slice(n).some((b) => b.state === "작업 중"); st.request = "2027-01-05T03:00:00.000Z"; return quiet && until((s) => s.mem?.handled === st.request && !s.busy, 80); } }, (r) => r.log.length === 1 && same(r.marks, ["네이버 낮타임 AI"]) && r.played && r.beats[0].state === "대기"],

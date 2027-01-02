@@ -7,6 +7,7 @@ import { readPlatform } from "./read.js";
 import * as space from "./space.js";
 import { Fail, reason } from "./reasons.js";
 import { getEvery, nextAt } from "./schedule.js";
+import { writeSpace } from "./write.js";
 import { ALREADY, close, CUSTOMER, NEW, PAST } from "./tabs.js";
 
 const ADMIN = "https://mongcastleadmin.vercel.app";
@@ -45,7 +46,7 @@ async function api(method, body, path = "block-run") {
   return r.json();
 }
 const mark = (c, by) => api("PUT", { date: c.date, platform: c.platform, product: c.product, hours: c.hours, blocked_by: by });
-/** 1분 신호 → admin에서 [예약 막기](request)·[플랫폼과 비교하기](read)를 누른 시각 */
+/** 1분 신호 → admin에서 [예약 막기](request)·[플랫폼과 비교하기](read)를 누른 시각과 플랫폼에 적용할 일감(write) */
 async function beat(working) {
   const m = await load(), next = nextAt(m.last, await getEvery()), whole = Object.values(m.fails).filter((f) => !f.cell);
   const state = working ? "작업 중" : whole.some((f) => f.code !== "login") ? "멈춤" : whole.length ? "로그인 필요" : "대기";
@@ -114,6 +115,13 @@ async function look(at) {
   for (const platform of Object.keys(SITES)) await api("POST", { platform, ...(await readPlatform(platform, say)) }, "platform-read");
 }
 
+/** admin에서 고른 것을 스페이스클라우드에 적고, 저장한 뒤 새로 읽은 화면을 보낸다 */
+async function apply({ at, items }) {
+  await update((x) => { x.write = at; }); // 먼저 적는다: 같은 일감을 두 번 하지 않는다
+  const say = async (text) => { await busy(text); await beat(text).catch(() => {}); };
+  await api("POST", { at, ...(await writeSpace(items, say)) }, "platform-write");
+}
+
 let running = false;
 async function tick(pressed) {
   if (running) { if (!pressed) await beat((await chrome.storage.session.get("busy")).busy ?? "칸을 확인하고 있어요.").catch(() => {}); return; }
@@ -129,9 +137,9 @@ async function tick(pressed) {
     const { workTab } = await chrome.storage.session.get("workTab"); // 지난번에 끊겨 남은 탭
     if (workTab) await close(workTab);
     await chrome.storage.session.remove(["workTab", "busy"]);
-    let request, read;
+    let request, read, write;
     try {
-      ({ request, read } = await beat());
+      ({ request, read, write } = await beat());
       if ((await load()).login) await update((x) => { x.login = false; });
     } catch (e) {
       if (e instanceof AdminLogin) await askLogin(e);
@@ -142,10 +150,11 @@ async function tick(pressed) {
     const asked = request && (!m.handled || Date.parse(request) > Date.parse(m.handled));
     const time = () => { const d = new Date(); return `${d.getMonth() + 1}/${d.getDate()} ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`; };
     if (!pressed && !asked && (next === null || Date.now() < next)) {
-      if (!read || read === m.read) return;
-      try { await look(read); } catch (e) {
+      const todo = write && write.at !== m.write ? () => apply(write) : read && read !== m.read ? () => look(read) : null;
+      if (!todo) return;
+      try { await todo(); } catch (e) {
         if (e instanceof AdminLogin) return askLogin(e);
-        await update((x) => { x.note = `${time()} 플랫폼 화면을 끝까지 읽지 못했어요 (${e.message}).`; });
+        await update((x) => { x.note = `${time()} 플랫폼 화면을 끝까지 읽거나 고치지 못했어요 (${e.message}).`; });
       }
       await beat().catch(() => {});
       return;

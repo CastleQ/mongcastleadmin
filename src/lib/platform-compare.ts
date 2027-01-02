@@ -1,6 +1,7 @@
 import { dayType } from "./holidays.ts";
 import type { Platform } from "./platform-blocks.ts";
 import { platformPrices, renderText, TEXT_FIELDS, textProblem, type PlatformText } from "./platform-texts.ts";
+import { bare, canWrite } from "./platform-write.ts";
 import type { PKGS, Prices } from "./prices.ts";
 
 /**
@@ -14,7 +15,8 @@ export const readKey = (p: Platform) => `platform_read:${p}`;
 export type PageRead = { text: string; fields: { type: string; id: string; name: string; hint: string; value: string }[]; hours?: Record<string, string[]> };
 /** settings 에 남기는 결과. stop = 도중에 멈춘 까닭 (끝까지 했으면 "") */
 export type PlatformRead = { at: string; values: Record<string, string>; stop: string };
-export type Diff = { group: "가격" | "날짜별 가격" | "인원" | "글"; name: string; now: string; want: string; note?: string };
+/** set = 플랫폼에 적을 값(칸 이름 → 값). 없으면 프로그램이 고칠 수 없는 것 */
+export type Diff = { group: "가격" | "날짜별 가격" | "인원" | "글"; name: string; now: string; want: string; note?: string; set?: Record<string, string> };
 
 const PKG_OF = { 낮타임: "낮", 밤타임: "밤", 하루종일: "전일" } as const satisfies Record<string, (typeof PKGS)[number]>;
 const PACKS = Object.keys(PKG_OF) as (keyof typeof PKG_OF)[];
@@ -24,7 +26,6 @@ const DAY_GROUPS = [["월~목", WEEK.slice(0, 4)], ["금", WEEK.slice(4, 5)], ["
 const CLASS = ["평일", "휴일 전날", "주말"];
 const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
 const digits = (s: string) => s.replace(/\D/g, "");
-const bare = (s: string) => s.replace(/\s/g, "");
 const between = (t: string, from: string, to: string) => { const i = t.indexOf(from), j = t.indexOf(to, i + 1); return i < 0 || j < 0 ? null : t.slice(i, j); };
 
 export function parseRead(platform: Platform, pages: Record<string, PageRead>): Record<string, string> {
@@ -103,34 +104,35 @@ type Admin = { prices: Prices; texts: PlatformText[]; tokens: Record<string, str
 export function compare(platform: Platform, values: Record<string, string>, { prices, texts, tokens, today }: Admin): { diffs: Diff[]; same: number; unread: string[] } {
   const diffs: Diff[] = [], unread: string[] = [], p = platformPrices(prices, platform), sc = platform === "스페이스클라우드";
   let same = 0;
-  const check = (group: Diff["group"], name: string, now: string[], want: string, show: (v: string) => string, note?: string) => {
+  const check = (group: Diff["group"], name: string, keys: string[], want: string, show: (v: string) => string, note?: string, now = keys.map((k) => values[k]), to = want) => {
     if (now.some((v) => v === undefined)) unread.push(name);
     else if (now.every((v) => v === want)) same++;
-    else diffs.push({ group, name, now: [...new Set(now)].map((v) => (v ? show(v) : "빈칸")).join("·"), want: show(want), note });
+    else diffs.push({ group, name, now: [...new Set(now)].map((v) => (v ? show(v) : "빈칸")).join("·"), want: show(want), note: note ?? (group === "가격" && now.some((v) => +v > 2 * +want || 2 * +v < +want) ? "금액 차이가 커요. 어느 쪽이 맞는지 확인해 주세요" : undefined), set: keys.every((k) => canWrite(platform, k)) ? Object.fromEntries(keys.map((k) => [k, to])) : undefined });
   };
   const money = (v: string) => won(+v), people = (v: string) => `${v}명`;
   const ASK = "하루종일도 추가금을 받을지 먼저 정해야 해요";
 
   for (const pack of PACKS) for (const [i, [day, days]] of DAY_GROUPS.entries()) {
     const want = String(p[PKG_OF[pack]][i]);
-    if (sc) check("가격", `${pack} ${day}`, days.map((d) => values[`${pack} ${d}`]), want, money);
-    else if (i !== 1 || pack !== "낮타임") check("가격", `${pack} ${CLASS[i]}`, [values[`${pack} ${CLASS[i]}`]], want, money);
+    if (sc) check("가격", `${pack} ${day}`, days.map((d) => `${pack} ${d}`), want, money);
+    else if (i !== 1 || pack !== "낮타임") check("가격", `${pack} ${CLASS[i]}`, [`${pack} ${CLASS[i]}`], want, money);
   }
   if (sc) {
     // admin 은 낮·밤 두 금액만 정한다 → 낮은 4~17시, 밤은 그 밖. 스페이스클라우드에 지금 나뉘어 있는 그대로
     for (const [i, [day, days]] of DAY_GROUPS.entries()) for (const [part, is] of [["낮타임", true], ["밤타임", false]] as const) {
-      const now = days.flatMap((d) => values[`시간당 ${d}`]?.split(",").filter((_, h) => (h >= 4 && h < 17) === is) ?? [undefined!]);
-      check("가격", `시간당 ${day} ${is ? "낮(4~17시)" : "밤(17~4시)"}`, now, String(prices.시간당[part][i]), money);
+      const mine = (_: string | undefined, h: number) => (h >= 4 && h < 17) === is, want = String(prices.시간당[part][i]);
+      const now = days.flatMap((d) => values[`시간당 ${d}`]?.split(",").filter(mine) ?? [undefined!]);
+      check("가격", `시간당 ${day} ${is ? "낮(4~17시)" : "밤(17~4시)"}`, days.map((d) => `시간당 ${d}`), want, money, undefined, now, Array.from({ length: 24 }, (_, h) => (mine(undefined, h) ? want : "")).join(","));
     }
     for (const pack of [...PACKS, "시간당"]) {
       const note = pack === "하루종일" ? ASK : undefined;
-      check("인원", `${pack} 최대 인원`, [values[`${pack} 최대인원`]], String(prices.정원), people);
-      check("인원", `${pack} 기준 인원`, [values[`${pack} 기준인원`]], String(prices.기준인원), people, note);
-      check("인원", `${pack} 1인 추가금`, [values[`${pack} 추가요금`]], String(prices.인원추가), money, note);
+      check("인원", `${pack} 최대 인원`, [`${pack} 최대인원`], String(prices.정원), people);
+      check("인원", `${pack} 기준 인원`, [`${pack} 기준인원`], String(prices.기준인원), people, note);
+      check("인원", `${pack} 1인 추가금`, [`${pack} 추가요금`], String(prices.인원추가), money, note);
     }
   } else {
-    check("인원", "인원 추가금 옵션", [values["인원 추가금"]], String(prices.인원추가), money);
-    for (const pack of PACKS) check("인원", `${pack}에 연결된 인원 옵션`, [values[`${pack} 인원 옵션`]], "인원 추가금", (v) => v, pack === "하루종일" ? ASK : undefined);
+    check("인원", "인원 추가금 옵션", ["인원 추가금"], String(prices.인원추가), money);
+    for (const pack of PACKS) check("인원", `${pack}에 연결된 인원 옵션`, [`${pack} 인원 옵션`], "인원 추가금", (v) => v, pack === "하루종일" ? ASK : undefined);
     for (const pack of PACKS) {
       // 날짜마다 그날 팔아야 할 분류 하나만 팔고 있는지. 잘못된 모양이 같은 날끼리 한 줄로 묶는다
       const wrong = new Map<string, string[]>(), dates = Object.keys(values).filter((k) => k.startsWith(`${pack} 20`)).sort();
@@ -149,7 +151,7 @@ export function compare(platform: Platform, values: Record<string, string>, { pr
       }
     }
   }
-  check("가격", "밤샘 옵션", [values["밤샘 요금"]], String(prices.밤샘), money);
+  check("가격", "밤샘 옵션", ["밤샘 요금"], String(prices.밤샘), money);
 
   for (const f of TEXT_FIELDS) {
     const row = texts.find((t) => t.platform === platform && t.field === f.field), now = values[f.field];
@@ -159,7 +161,8 @@ export function compare(platform: Platform, values: Record<string, string>, { pr
     else if (bare(now) === bare(want)) same++; // 네이버 설명은 줄바꿈이 빠진 채 읽힌다
     else {
       const problem = textProblem(f, want);
-      diffs.push({ group: "글", name: f.field, ...changed(now, want), note: problem ? `${problem} — 이대로는 못 올려요` : undefined });
+      diffs.push({ group: "글", name: f.field, ...changed(now, want), note: problem ? `${problem} — 이대로는 못 올려요` : undefined,
+        set: problem || !canWrite(platform, f.field) ? undefined : { [f.field]: f.line ? want.split("\n").map((l) => l.trim()).filter(Boolean).join("\n") : want } });
     }
   }
   return { diffs, same, unread };

@@ -98,6 +98,7 @@ export function textProblem(f: TextField, text: string): string | null {
   if (f.min && text.length < f.min) return `${f.min}자보다 짧음`;
   const long = f.line ? text.split("\n").findIndex((l) => l.length > f.line!) : -1;
   if (long >= 0) return `${long + 1}번째 줄이 ${f.line}자를 넘음`;
+  if (/\n {5,}/.test(text)) return "줄 앞에 빈칸이 많이 섞여 있음";
   const left = text.match(/\{\{[^{}]*\}\}/)?.[0];
   return left ? `모르는 자리표 ${left}` : null;
 }
